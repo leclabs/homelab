@@ -1,0 +1,117 @@
+# authentik, the identity provider for every leclabs app
+# (design/decisions/0003). AUTHENTIK_SECRET_KEY and
+# AUTHENTIK_POSTGRESQL__PASSWORD come from the environment `mise run up auth`
+# decrypts out of secrets.sops.env (design/decisions/0006). State lives under
+# /srv/auth (design/decisions/0007); `init` creates and owns it.
+name: auth
+
+x-authentik: &authentik
+  image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
+  restart: unless-stopped
+  read_only: true
+  shm_size: 512mb
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  environment: &authentik-environment
+    AUTHENTIK_POSTGRESQL__HOST: postgresql
+    AUTHENTIK_POSTGRESQL__NAME: authentik
+    AUTHENTIK_POSTGRESQL__USER: authentik
+    AUTHENTIK_POSTGRESQL__PASSWORD:
+    AUTHENTIK_SECRET_KEY:
+    # Renovate tracks the version (design/decisions/0005).
+    AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+  volumes:
+    - /srv/auth/media:/data/media
+  healthcheck:
+    test: [CMD, ak, healthcheck]
+    interval: 30s
+    timeout: 10s
+    retries: 5
+    start_period: 60s
+  depends_on:
+    init:
+      condition: service_completed_successfully
+    postgresql:
+      condition: service_healthy
+
+services:
+  # Creates the state directories and hands each to the uid its service runs
+  # as: authentik 1000, postgres 70.
+  init:
+    image: busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    restart: "no"
+    read_only: true
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p /srv/auth/postgres /srv/auth/media
+        chown 70:70 /srv/auth/postgres
+        chown 1000:1000 /srv/auth/media
+        chmod 700 /srv/auth/postgres
+    volumes:
+      - /srv/auth:/srv/auth
+
+  postgresql:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: unless-stopped
+    read_only: true
+    user: "70:70"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${AUTHENTIK_POSTGRESQL__PASSWORD:-}
+    tmpfs:
+      - /run/postgresql
+      - /tmp
+    volumes:
+      - /srv/auth/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    networks:
+      - auth
+
+  server:
+    <<: *authentik
+    command: server
+    environment:
+      <<: *authentik-environment
+      # cloudflared's address on edge (stacks/edge), so client IPs come from its
+      # headers.
+      AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS: 10.203.0.2/32
+    networks:
+      - edge
+      - auth
+
+  worker:
+    <<: *authentik
+    command: worker
+    networks:
+      - auth
+
+networks:
+  edge:
+    external: true
+  auth:
+    internal: true
