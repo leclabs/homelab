@@ -97,19 +97,25 @@ yours and left alone.
 
 `fleet verify` passes when:
 
-1. `mise bootstrap status --missing` passes for the host's layers: every
-   declared package, repository, dotfile, shell block, login shell and tool is
-   in place. It reads the account's `~/.config/mise`, as the user layer does, so
-   it checks both layers: a host that has had `fleet apply` but not `fleet apply
---machine` fails here, naming the missing packages.
+1. Every entry of `mise bootstrap status --json`, the report `mise bootstrap
+status --missing` exits on, is in an applied state: a package, tool,
+   repository, dotfile or shell block `installed`, `applied` or `current`, the
+   login shell `set`, a unit running as declared, a file, account or service
+   with nothing planned. Anything else (`missing`, `differs`, `dirty`,
+   `conflict`, `unknown`) fails, named. The account's `~/.config/mise` holds
+   both layers, so a host that has had `fleet apply` but not `fleet apply
+--machine` fails here, naming the missing packages. Only `skipped` entries
+   are exempt: mise skips what the host cannot take (no snap or systemd user
+   manager in a container; on an Intel Mac, the formulae mise's brew manager
+   skips, whose replacements the `macos-x64` layer declares as tools).
 2. Every command a declared package or tool provides resolves, symlinks
    followed, to that package or tool in an interactive shell (`zsh -ic`), a
-   login shell (`zsh -lc`) and a non-interactive one (`zsh -c`, the shell `ssh
-<host> <command>` gets). Each runs with the base `PATH` sshd hands a shell,
-   so what resolves is what the startup files give. A mise shim counts as the
-   tool `mise which` names. The commands of Claude Code and omp must resolve
-   under `~/.local`; Ubuntu's `batcat` and `fdfind` are also expected under
-   their upstream names, `bat` and `fd`.
+   login shell (`zsh -lc`) and a non-interactive one (`zsh -c`, the shell
+   `ssh <host> <command>` gets). Each runs with the base `PATH` sshd hands a
+   shell, so what resolves is what the startup files give. A mise shim counts
+   as the tool `mise which` names. The commands of Claude Code and omp must
+   resolve under `~/.local`; Ubuntu's `batcat` and `fdfind` are also expected
+   under their upstream names, `bat` and `fd`.
 3. No alias or function hides a command; `ls`, `cat`, `top`, `stat`, `sed`,
    `date`, `grep` and `awk` run the OS's own program (`/usr/bin` or `/bin`);
    and the interactive shell starts without writing to stderr.
@@ -117,15 +123,16 @@ yours and left alone.
    its version is the loaded kernel module's (`/proc/driver/nvidia/version`); a
    mismatch, which a reboot resolves, fails.
 
-It warns, and still passes, for a second copy of a declared tool on `PATH`
-(copies in the OS's directories and mise's shims are not reported) and for a
-second `mise activate` outside mise's managed blocks. Nothing else you add
-beside the baseline is reported.
+It warns, and still passes, for:
 
-An entry mise skips because the host cannot take it (no snap or systemd user
-manager in a container; on an Intel Mac, the formulae mise's brew manager
-skips, whose replacements the `macos-x64` layer declares as tools) is not
-drift: check 2 resolves the commands that matter.
+- a second copy of a declared tool on `PATH` (copies in the OS's directories and
+  mise's shims are not reported);
+- a second `mise activate` outside mise's managed blocks;
+- any other line in `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.zlogin`,
+  `~/.bashrc`, `~/.bash_profile` or `~/.profile`, outside mise's managed
+  blocks, that changes `PATH` or loads a tool's setup, such as rustup's
+  `. "$HOME/.cargo/env"`. A line the OS's own skeleton file (`/etc/skel`) has is
+  the OS's, and comments and other lines you add are not reported.
 
 Each line names the failure; warnings come first, marked `!`, then failures,
 marked `✗`, then a count:
@@ -133,15 +140,17 @@ marked `✗`, then a count:
 ```
   ! [login] another node behind the declared one: /home/ada/.cargo/bin/node -> ...
   ✗ [interactive] sed is an alias hiding the declared command
-  ✗ mise bootstrap status --missing:
-      tools     yq@4.54.3    4.54.3  missing
+  ✗ mise bootstrap status differs from the baseline:
+      tools  yq  missing
 118 commands checked, 2 failures, 1 warnings
 ```
 
 With `--json` the report is one object: `ok`, `commands` (how many were
 checked), and `failures` and `warnings`, each a list of `{ "check", "message" }`
-where `check` is `bootstrap`, `resolution`, `shell`, `gpu` or `startup`. The exit
-code is the same.
+where `check` is `bootstrap`, `resolution`, `shell`, `gpu` or `startup`. A check
+that cannot run (mise is not installed) is reported the same way, on stdout,
+with `commands` 0 and `check` `error`. The exit code is the same: 0 when all
+pass, 1 otherwise.
 
 ## The user and machine split
 
@@ -242,7 +251,7 @@ ends its run with a follow-up note.
 pnpm check                                    # build, lint, typecheck, tests: the one check
 packages/fleet/test/container.sh              # the user layer in an ubuntu:26.04 container
 packages/fleet/test/container.sh --systemd    # ... with systemd, so the timer installs too; then both layers and fleet verify
-packages/fleet/test/container.sh --machine    # the machine layer with docker, as a sudo user
+packages/fleet/test/container.sh --machine    # the machine layer with docker, as a sudo user, then fleet verify
 ```
 
 `test/container.sh` needs podman and the network. It packs the package and runs
@@ -251,7 +260,8 @@ root, then run `install.sh` and `fleet apply` as a user with no sudo, once on a
 home that already holds a `~/.config/git/config` of its own. `--machine` boots
 systemd and gives the user sudo, runs `fleet apply --machine` with the docker
 layer, and checks docker-ce is installed, the user is in `docker`, and
-`/etc/docker/daemon.json` sets the `local` log driver. The `--systemd` run
-then applies the machine layer as root without docker, applies the user layer
-again, and checks that `fleet verify` passes, and fails once a declared tool
-(yq) is removed, naming it.
+`/etc/docker/daemon.json` sets the `local` log driver. `--machine` then
+applies the user layer and checks that `fleet verify` passes on the whole
+baseline, docker's commands and services included, and fails once a declared
+tool (yq) is removed, naming it. The `--systemd` run does the same with the
+machine layer applied as root without docker.

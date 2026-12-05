@@ -23,14 +23,15 @@ channel, and other copies are reported as warnings.
 Vendor installers append PATH exports and init hooks to `~/.zshrc`, `~/.bashrc`
 and `~/.profile` under their own markers, and those lines outlive the tool. The
 fleet writes shell configuration only through mise's managed blocks, an
-installer that writes shell config is not used, and `fleet verify` warns of a
-second `mise activate` outside the blocks, except in the lines the OS's own
-skeleton files ship (`/etc/skel` on Ubuntu). On one host, rustup's
-`. "$HOME/.cargo/env"` stood in `~/.zshenv`, `~/.profile` and `~/.bashrc`, left
-by an install that predates the fleet, while the check looked only for a second
-mise activation and passed; what such a line puts on PATH shows as a second copy
-of a declared tool, which verify warns of, or as a command that resolves
-elsewhere, which it fails.
+installer that writes shell config is not used, and `fleet verify` warns of each
+line outside the blocks that changes PATH or loads a tool's setup, a second
+`mise activate` included, except the lines the OS's own skeleton files ship
+(`/etc/skel` on Ubuntu). On one host, rustup's `. "$HOME/.cargo/env"` stood in
+`~/.zshenv`, `~/.profile` and `~/.bashrc`, left by an install that predates the
+fleet, while the check looked only for a second mise activation and passed; that
+line now warns, and what it puts on PATH also shows as a second copy of a
+declared tool, which verify warns of, or as a command that resolves elsewhere,
+which it fails.
 
 ### mise owns /opt/homebrew without Homebrew
 
