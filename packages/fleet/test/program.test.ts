@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { saveHost } from '../src/host';
 import { buildProgram } from '../src/program';
@@ -15,10 +17,27 @@ async function run(home: string, ...argv: string[]) {
 }
 
 describe('the fleet command', () => {
-  it('verify is a stub: it says it is not implemented and exits 0', async () => {
-    const { ctx, codes } = await run(tempHome(), 'verify');
-    expect(ctx.logs).toEqual(['fleet verify: not yet implemented']);
-    expect(codes).toEqual([0]);
+  it('verify exits 1 and prints a JSON report naming what does not match', async () => {
+    const home = tempHome();
+    const bin = join(home, 'bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'mise'), '');
+    const ctx = testContext(home, {
+      answer: (call) =>
+        call.args.includes('--missing')
+          ? { code: 1, stdout: 'tools  yq@0.0.1  0.0.1  missing\n' }
+          : {},
+    });
+    ctx.env.PATH = bin;
+    const codes: number[] = [];
+    await buildProgram(
+      async () => ctx,
+      (code) => codes.push(code),
+    ).parseAsync(['node', 'fleet', 'verify', '--json']);
+    expect(codes).toEqual([1]);
+    const report = JSON.parse(ctx.logs[0] ?? '');
+    expect(report.ok).toBe(false);
+    expect(JSON.stringify(report.failures)).toContain('yq@0.0.1');
   });
 
   it('config set then get round-trips a value', async () => {
@@ -74,5 +93,9 @@ describe('the fleet command', () => {
     expect(apply?.options.map((option) => option.long)).toEqual(
       expect.arrayContaining(['--machine', '--dry-run']),
     );
+    const verify = program.commands.find(
+      (command) => command.name() === 'verify',
+    );
+    expect(verify?.options.map((option) => option.long)).toEqual(['--json']);
   });
 });
