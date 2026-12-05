@@ -1,13 +1,15 @@
-# Node workspace members live directly under packages/ (one dir = one package).
-# stacks/, images/ and workers/ are plain folders, not members.
+# Node workspace members live directly under packages/ and workers/ (one dir = one package).
+# stacks/ and images/ are plain folders, not members.
 packages:
   - "packages/*"
+  - "workers/*"
 
 # Native deps permitted to run install scripts. pnpm hard-fails the install
 # (ERR_PNPM_IGNORED_BUILDS) on an unlisted build.
 allowBuilds:
   "@biomejs/biome": true
   esbuild: true
+  workerd: true
 
 # Shared dependency versions for the Node packages, as cratylus pins them.
 catalog:
@@ -18,3 +20,4 @@ catalog:
   vitest: ^2.1.0
   commander: ^14.0.3
   smol-toml: ^1.4.0
+  wrangler: ^4.171.0
