@@ -1,0 +1,44 @@
+{
+  "name": "@leclabs/fleet",
+  "version": "0.0.0",
+  "description": "Applies one opinionated baseline to the host it runs on, with mise bootstrap as its engine.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "bin": {
+    "fleet": "./dist/fleet.js"
+  },
+  "files": ["dist", "assets", "install.sh"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "typecheck:test": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "clean": "rm -rf dist",
+    "dev": "tsup --watch",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "commander": "catalog:",
+    "smol-toml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": ["fleet", "mise", "bootstrap", "dotfiles", "cli"],
+  "author": "Lance Caraccioli <lance.caraccioli@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leclabs/homelab.git",
+    "directory": "packages/fleet"
+  }
+}
