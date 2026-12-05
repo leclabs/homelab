@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importPublicKey, verifyPing } from '../src/ping-auth.ts';
-import { MemoryKV, keyPair, sign } from './helpers.ts';
+import { keyPair, MemoryKV, sign } from './helpers.ts';
 
 const NOW = Date.parse('2026-12-05T10:00:00Z');
 const ts = (offsetS = 0) => String(NOW / 1000 + offsetS);

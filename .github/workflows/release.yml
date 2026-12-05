@@ -46,7 +46,7 @@ jobs:
     env:
       HUSKY: "0"
     steps:
-      # fetch-depth: 0 is required: `changeset tag` reads all tags, the
+      # fetch-depth: 0 is required: `changeset git-tag` reads all tags, the
       # changelog resolves the commit that added each changeset, and the
       # action diffs against the base. A shallow clone makes all three
       # quietly wrong.
@@ -67,22 +67,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          version: pnpm run version-packages
-          publish: pnpm run release
+          version-script: pnpm run version-packages
+          publish-script: pnpm run release
           # The action's default commit message, "Version Packages", fails
           # commitlint's conventional config; main's history is
           # conventional, release commits included.
-          commit: "chore(release): version packages"
-          title: "chore(release): version packages"
-          createGithubReleases: true
+          commit-message: "chore(release): version packages"
+          pr-title: "chore(release): version packages"
+          create-github-releases: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROVENANCE: "1"
 
       - name: published
         if: steps.changesets.outputs.published == 'true'
         env:
-          PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
         run: echo "$PUBLISHED" >> "$GITHUB_STEP_SUMMARY"

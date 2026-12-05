@@ -7,7 +7,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parse } from 'smol-toml';
-import { FRAGMENT_PREFIX, buildFragments, miseConfigDir } from './baseline';
+import { buildFragments, FRAGMENT_PREFIX, miseConfigDir } from './baseline';
 import type { Host } from './host';
 import type { Platform } from './platform';
 
