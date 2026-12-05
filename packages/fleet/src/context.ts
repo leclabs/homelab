@@ -1,8 +1,8 @@
 import {
-  constants,
   accessSync,
-  readFileSync,
+  constants,
   readdirSync,
+  readFileSync,
   realpathSync,
 } from 'node:fs';
 import { delimiter, join } from 'node:path';

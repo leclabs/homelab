@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   type CheckState,
-  type JobState,
   evaluateCheck,
   evaluateJob,
+  type JobState,
 } from '../src/state.ts';
 
 const target = { name: 'leclabs.ai', url: 'https://leclabs.ai/' };

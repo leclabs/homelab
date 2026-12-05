@@ -3,11 +3,11 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ExecResult } from '../src/exec';
 import { saveHost } from '../src/host';
-import { STANDARD, drift, verify } from '../src/verify';
+import { drift, STANDARD, verify } from '../src/verify';
 import {
   type Call,
-  type TestContext,
   platformAt,
+  type TestContext,
   tempHome,
   testContext,
 } from './helpers';

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryKV, keyPair, sign } from './helpers.ts';
+import { keyPair, MemoryKV, sign } from './helpers.ts';
 
 class EmailMessage {
   constructor(

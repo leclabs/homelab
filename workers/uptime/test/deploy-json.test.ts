@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { type WranglerConfig, deployJson } from '../scripts/deploy-json.ts';
+import { deployJson, type WranglerConfig } from '../scripts/deploy-json.ts';
 
 const config = JSON.parse(
   readFileSync(new URL('../wrangler.json', import.meta.url), 'utf8'),
