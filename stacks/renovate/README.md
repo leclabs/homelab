@@ -50,10 +50,15 @@ and revoke the old one.
 mise run renovate
 ```
 
-decrypts the secrets into the process, runs the container, and on success
-sends the signed heartbeat for the job `renovate` (`scripts/ping.sh`) to the
-Worker `uptime` (`workers/uptime`), which emails lex when none has arrived
-within 26 h. A failed ping only warns. The run's log is the task's output.
+decrypts the secrets into the process and runs the container. Its log (JSON,
+`LOG_FORMAT`) is the task's output. Renovate exits 0 for a repository it
+skipped, such as one with no `renovate.json` on the default branch, so the
+task decides for itself: it exits non-zero, and systemd retries, unless the
+log holds exactly one `Repository finished` line with `"result":"done"` and
+`"enabled":true`, and the container exited 0. Only a run that passes sends the
+signed heartbeat for the job `renovate` (`scripts/ping.sh`) to the Worker
+`uptime` (`workers/uptime`), which emails lex when none has arrived within
+26 h. A failed ping only warns.
 
 A dry run that changes nothing on GitHub:
 
