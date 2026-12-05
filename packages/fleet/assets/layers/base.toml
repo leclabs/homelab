@@ -83,9 +83,6 @@ path=("$HOME/.local/bin" $path)''' }
 "~/.config/ghostty/themes/LexDark" = { source = "dotfiles/ghostty/themes/LexDark", mode = "symlink" }
 "~/.config/atuin/config.toml" = { source = "dotfiles/atuin/config.toml", mode = "symlink" }
 "~/.config/git/config" = { source = "dotfiles/git/config", mode = "symlink" }
-# Applications rewrite these files; the fleet seeds only the keys they lack.
-"~/.claude/settings.json/leclabs" = { source = "dotfiles/claude/settings.json", merge = "missing" }
-"~/.omp/agent/config.yml/leclabs" = { source = "dotfiles/omp/config.yml", merge = "missing" }
 
 # Runs last in every user run; each step is a no-op once done or when the
 # command it needs is not there yet (the machine run installs git-lfs). fleet

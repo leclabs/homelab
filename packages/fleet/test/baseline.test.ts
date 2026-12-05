@@ -225,15 +225,20 @@ describe('the assets', () => {
         join(defaultAssetsDir(), 'dotfiles', 'starship.toml'),
         'utf8',
       ),
-      readFileSync(
-        join(defaultAssetsDir(), 'dotfiles', 'omp', 'config.yml'),
-        'utf8',
-      ),
     ].join('\n');
     expect(all).not.toMatch(
       /authorized_keys|known_hosts|ssh:\/\/|\b(anvil|forge|ember|coal|chisel|hammer)\b|taileb325b/,
     );
     expect(existsSync(join(defaultAssetsDir(), 'dotfiles', 'ssh'))).toBe(false);
+  });
+
+  it('seeds no setting of an operator: no Claude Code or omp config', () => {
+    const base = readFileSync(join(layersDir, 'base.toml'), 'utf8');
+    expect(base).not.toMatch(/~\/\.(claude|omp)\//);
+    expect(existsSync(join(defaultAssetsDir(), 'dotfiles', 'claude'))).toBe(
+      false,
+    );
+    expect(existsSync(join(defaultAssetsDir(), 'dotfiles', 'omp'))).toBe(false);
   });
 
   it('declares the self-update timer as bootstrap parts on each OS', () => {
