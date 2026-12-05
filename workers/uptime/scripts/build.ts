@@ -2,7 +2,7 @@
 // which keeps the one ES-module bundle and deploy.json.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { type WranglerConfig, deployJson } from './deploy-json.ts';
+import { deployJson, type WranglerConfig } from './deploy-json.ts';
 
 const root = new URL('..', import.meta.url).pathname;
 const dist = `${root}dist`;

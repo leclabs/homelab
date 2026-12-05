@@ -1,9 +1,9 @@
 import {
-  constants,
   accessSync,
+  constants,
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   statSync,
@@ -534,6 +534,12 @@ function checkStartupFiles(
   }
 }
 
+// dpkg-query format fields, not JS templates.
+// biome-ignore lint/suspicious/noTemplateCurlyInString: see above
+const DPKG_STATUS_FORMAT = '-f=${db:Status-Abbrev}';
+// biome-ignore lint/suspicious/noTemplateCurlyInString: see above
+const DPKG_VERSION_FORMAT = '-f=${Version}';
+
 /** Where the nvidia layer is on, the installed driver is the loaded module. */
 async function checkGpuDriver(
   ctx: Context,
@@ -554,7 +560,7 @@ async function checkGpuDriver(
   }
   const installed = async (name: string) =>
     (
-      await ctx.exec('dpkg-query', ['-W', '-f=${db:Status-Abbrev}', name])
+      await ctx.exec('dpkg-query', ['-W', DPKG_STATUS_FORMAT, name])
     ).stdout.startsWith('ii');
   for (const name of recommended) {
     if (!(await installed(name))) {
@@ -565,7 +571,7 @@ async function checkGpuDriver(
   }
   if (!(await installed(driver))) return;
   const version = (
-    await ctx.exec('dpkg-query', ['-W', '-f=${Version}', driver])
+    await ctx.exec('dpkg-query', ['-W', DPKG_VERSION_FORMAT, driver])
   ).stdout
     .trim()
     .split('-')[0];

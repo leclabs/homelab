@@ -1,8 +1,8 @@
 import type { Context } from './context';
 import {
   type Host,
-  type OptInLayer,
   loadHost,
+  type OptInLayer,
   saveHost,
   validateHost,
   writeKey,
