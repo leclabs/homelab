@@ -60,6 +60,12 @@ describe('POST /ping/<job>', () => {
     expect(Number(w.env.STATE.data.get('ping:backup'))).toBeGreaterThan(0);
   });
 
+  it('answers 204 to a signed ping of the job renovate and records it', async () => {
+    const res = await ping(w, 'renovate', await signed(w, 'renovate'));
+    expect(res.status).toBe(204);
+    expect(Number(w.env.STATE.data.get('ping:renovate'))).toBeGreaterThan(0);
+  });
+
   it('records the signed timestamp as the heartbeat, not the arrival time', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
