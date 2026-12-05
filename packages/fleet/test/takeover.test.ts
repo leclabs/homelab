@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { defaultAssetsDir, renderBaseline } from '../src/baseline';
 import { ownedPaths, saveReplaced } from '../src/takeover';
@@ -158,6 +158,24 @@ describe('saving what fleet replaces', () => {
     const link = byTarget['.config/starship.toml'] ?? '';
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
     expect(readlinkSync(link)).toBe('/etc/hostname');
+  });
+
+  it('saves a link whose target is gone as that link, every owned path of a home', () => {
+    const { platform, paths } = setup();
+    for (const [i, { target }] of paths.entries()) {
+      mkdirSync(dirname(target), { recursive: true });
+      symlinkSync(`/nonexistent/removed-${i}`, target);
+    }
+    const saved = saveReplaced(platform, paths, { now: NOW });
+    expect(saved).toHaveLength(paths.length);
+    for (const [i, { backup }] of saved.entries()) {
+      expect(lstatSync(backup).isSymbolicLink()).toBe(true);
+      expect(readlinkSync(backup)).toBe(`/nonexistent/removed-${i}`);
+    }
+    // The links stay until mise replaces them.
+    for (const { target } of paths) {
+      expect(lstatSync(target).isSymbolicLink()).toBe(true);
+    }
   });
 
   it("saves nothing where the user holds nothing, or the link is already fleet's", () => {

@@ -60,7 +60,11 @@ else
   # fleet is a node program, and mise's npm backend installs node for its own
   # use only, so the entry's `node` gives the package its own node. A node the
   # user declares globally stays as it is.
-  "$mise" use --global "npm:@leclabs/fleet[allow_low_downloads=true,node=lts]@${FLEET_VERSION:-latest}"
+  #
+  # The entry goes to config.toml by path: `mise use --global` writes to
+  # config.local.toml when that file exists and config.toml does not, and
+  # config.local.toml is the user's own (it holds secrets).
+  "$mise" use --path "$HOME/.config/mise/config.toml" "npm:@leclabs/fleet[allow_low_downloads=true,node=lts]@${FLEET_VERSION:-latest}"
   run_fleet() { "$mise" exec -- fleet "$@"; }
 fi
 

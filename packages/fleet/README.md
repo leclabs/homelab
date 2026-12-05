@@ -15,8 +15,9 @@ curl -fsSL https://raw.githubusercontent.com/leclabs/homelab/main/packages/fleet
 ```
 
 `install.sh` installs mise if it is absent (`curl https://mise.run | sh`), then
-`mise use -g npm:@leclabs/fleet[allow_low_downloads=true,node=lts]`, then runs
-`fleet init`. mise guards npm installs twice, and `install.sh` answers one guard
+`mise use --path ~/.config/mise/config.toml npm:@leclabs/fleet[allow_low_downloads=true,node=lts]`,
+then runs `fleet init`. The entry always goes to `config.toml`, never to
+`config.local.toml`, which stays yours. mise guards npm installs twice, and `install.sh` answers one guard
 and keeps the other: see [Installing from npm](#installing-from-npm). Flags
 after `--` go to `fleet init`:
 
