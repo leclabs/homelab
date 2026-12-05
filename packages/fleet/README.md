@@ -17,15 +17,16 @@ curl -fsSL https://raw.githubusercontent.com/leclabs/homelab/main/packages/fleet
 `install.sh` installs mise if it is absent (`curl https://mise.run | sh`), then
 `mise use --path ~/.config/mise/config.toml npm:@leclabs/fleet[allow_low_downloads=true,node=lts]`,
 then runs `fleet init`. The entry always goes to `config.toml`, never to
-`config.local.toml`, which stays yours. mise guards npm installs twice, and `install.sh` answers one guard
-and keeps the other: see [Installing from npm](#installing-from-npm). Flags
+`config.local.toml`, which stays yours. mise guards npm installs twice, and `install.sh` answers both for fleet:
+see [Installing from npm](#installing-from-npm). Flags
 after `--` go to `fleet init`:
 
 ```sh
 curl -fsSL <url> | sh -s -- --icon 🔥 --layers docker
 ```
 
-- `FLEET_VERSION=<version>` pins a version; fleet follows `latest` otherwise.
+- `FLEET_VERSION=<version>` pins a version; fleet follows `latest` otherwise,
+  and a new release the day it is published.
   `fleet --version` prints the installed one.
 - `FLEET_SOURCE=<path to a packed tarball>` installs that tarball instead of
   the package from npm, to try a build before it is published.
@@ -41,10 +42,14 @@ mise's npm backend has two guards, and both apply to fleet:
   and the global config keeps it, so `fleet update` (`mise upgrade`) keeps it
   too. It is a permanent setting for fleet, not a 30-day one: a small package
   stays under the download threshold.
-- Each version is hidden for 24 hours after it is published
-  (`minimum_release_age`). The delay is kept on purpose: a release reaches
-  hosts a day later, so a bad release can be pulled first. `FLEET_VERSION=<version>`
-  installs a newer one at once.
+- mise hides each new npm version for 24 hours after it is published
+  (`minimum_release_age`). fleet is exempt: it is leclabs' own package, so a
+  fresh install of `latest` and the daily `fleet update` take a release as soon
+  as it is published, with no day's lag. `install.sh` lists it in
+  `minimum_release_age_excludes` in `config.toml` and in the environment of its
+  `mise use`, and the base layer lists it too, so every host that applies the
+  baseline keeps the exemption for the daily `fleet update`. Every other tool
+  keeps the delay.
 
 fleet runs on node, and mise's npm backend installs node for its own use only,
 so the tool entry sets `node=lts`: fleet has its own node, and a node you

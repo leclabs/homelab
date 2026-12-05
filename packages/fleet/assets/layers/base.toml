@@ -53,8 +53,13 @@ tmux = "latest"
 # rust-toolchain.toml, .nvmrc, .python-version, go.mod or package.json overrides
 # the defaults above. mise sets RUSTUP_TOOLCHAIN for its rust, which outranks
 # rust-toolchain.toml unless mise reads that file itself.
+#
+# mise hides each new npm version for 24h (`minimum_release_age`); fleet is
+# leclabs' own package and exempt, so the daily `fleet update` takes a release
+# as soon as it is published. Every other tool keeps the hold.
 [settings]
 idiomatic_version_file_enable_tools = ["bun", "go", "node", "python", "rust"]
+minimum_release_age_excludes = ["npm:@leclabs/fleet"]
 
 [bootstrap.repos]
 "~/.local/share/zsh/plugins/fzf-tab" = { url = "https://github.com/Aloxaf/fzf-tab.git" }

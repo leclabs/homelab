@@ -25,11 +25,27 @@ downloads than `lowDownloadThreshold` (1000 by default), a name similar to a
 popular package, or a newly registered name (under 30 days, as measured),
 unless the tool entry sets `allow_low_downloads = true`; and mise hides each
 version for 24 hours after its release (`minimum_release_age`): `no versions
-found for npm:@leclabs/fleet matching minimum_release_age (24h)`. The first
-option is permanent for fleet, since a small package stays under the download
-threshold. `install.sh` writes it into the global tool entry, and
-`mise upgrade npm:@leclabs/fleet` keeps it (measured). The 24-hour delay is kept: a release reaches hosts a day later, and
-a pinned `FLEET_VERSION` installs a newer one at once.
+found for npm:@leclabs/fleet matching minimum_release_age (24h)`, which a fresh
+install of `latest` met for 0.1.2 on the day it was published (measured). The
+first option is permanent for fleet, since a small package stays under the
+download threshold. `install.sh` writes it into the global tool entry, and
+`mise upgrade npm:@leclabs/fleet` keeps it (measured).
+
+The 24-hour delay guards against a release nobody has vetted yet. fleet is
+leclabs' own package, and the delay made a fresh install and the daily update
+lag a release by a day, so it is exempt: `minimum_release_age_excludes =
+["npm:@leclabs/fleet"]` (lists from several config files combine; the
+environment variable `MISE_MINIMUM_RELEASE_AGE_EXCLUDES` replaces the list).
+The exemption stands in three places: the base layer's `[settings]`, so every
+host that applies the baseline has it for the daily `fleet update`;
+`config.toml`, where `install.sh` writes it, so a host that installed but has
+not yet applied has it; and the environment of `install.sh`'s `mise use`, which
+resolves `latest`. `install.sh` writes the setting with `mise settings add`
+under `MISE_GLOBAL_CONFIG_FILE`, since `mise settings add` writes to
+`config.local.toml` where that exists and `config.toml` does not (measured), the
+defect `mise use --global` has too. A release now reaches a host the day it is
+published; every other tool keeps the delay, and the reputation check is a
+separate guard that stays.
 
 mise's npm backend also installs node for its own use only: on a host with no
 node, the package's bin failed with `exec: node: not found`. `install.sh`
