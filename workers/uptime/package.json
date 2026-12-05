@@ -1,0 +1,20 @@
+{
+  "name": "uptime",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Worker that watches the homelab from outside it: probes the public names, expects a heartbeat from each timer job, emails lex on each change of state.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "typecheck:test": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

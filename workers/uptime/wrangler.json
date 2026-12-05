@@ -1,0 +1,26 @@
+{
+  "name": "uptime",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "uptime.leclabs.ai",
+      "custom_domain": true,
+      "zone_name": "leclabs.ai"
+    }
+  ],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "kv_namespaces": [
+    { "binding": "STATE", "id": "7b47c4b0280b4780bd54aeaa80cca67a" }
+  ],
+  "send_email": [
+    { "name": "ALERTS", "destination_address": "lance.caraccioli@gmail.com" }
+  ],
+  "vars": {
+    "PING_PUBLIC_KEY": "iU5dC52TkwbWkreXas6fRUrTh6QWl4pOs1L8TAXZa1Y=",
+    "ALERT_FROM": "alerts@leclabs.ai",
+    "ALERT_TO": "lance.caraccioli@gmail.com"
+  }
+}
