@@ -2,7 +2,7 @@
 # A job's heartbeat to the Worker `uptime` (design/decisions/0012):
 #   sh scripts/ping.sh <job>
 # signs `uptime-ping\n<job>\n<unix seconds>` with the Ed25519 private key in
-# $UPTIME_PING_KEY (PKCS#8 DER in base64, stacks/backup/secrets.sops.env) and
+# $UPTIME_PING_KEY (PKCS#8 DER in base64, the job's stack secrets.sops.env) and
 # POSTs it to $UPTIME_URL/ping/<job>. Needs openssl 3, curl and base64.
 set -eu
 
