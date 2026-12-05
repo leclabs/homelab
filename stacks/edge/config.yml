@@ -1,0 +1,20 @@
+# The tunnel's ingress rules (design/decisions/0001). Credentials arrive as
+# TUNNEL_CRED_CONTENTS, so no credentials-file is named here.
+
+# Placeholder: the ID of tunnel `ember`, to be filled in once the tunnel exists.
+tunnel: 00000000-0000-0000-0000-000000000000
+
+ingress:
+  - hostname: leclabs.ai
+    service: http://placeholder:80
+  - hostname: www.leclabs.ai
+    service: http://placeholder:80
+  - hostname: caraccioli.me
+    service: http://placeholder:80
+  - hostname: www.caraccioli.me
+    service: http://placeholder:80
+  - hostname: bozwell.ai
+    service: http://placeholder:80
+  - hostname: www.bozwell.ai
+    service: http://placeholder:80
+  - service: http_status:404
