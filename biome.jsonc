@@ -3,7 +3,9 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     // Markdown is Prettier's (see .prettierrc); Biome 2 would format it too.
-    "includes": ["**", "!**/dist", "!**/node_modules", "!**/*.md"]
+    // The placeholder HTML pages are served byte for byte, so a later Biome
+    // turning HTML on cannot reformat them.
+    "includes": ["**", "!**/dist", "!**/node_modules", "!**/*.md", "!**/*.html"]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 },
   "linter": {
