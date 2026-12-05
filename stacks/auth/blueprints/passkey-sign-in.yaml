@@ -1,0 +1,33 @@
+# Passkey sign-in on the default authentication flow (design/decisions/0003).
+# The identification stage offers a passkey (conditional WebAuthn UI) as a first
+# factor, which the flow's own policies accept without a password or a second
+# factor. A password sign-in still ends in the MFA validation stage, which asks
+# for a registered device and skips only when the user has none. No enrollment
+# flow is linked, so the login page has no sign-up link; users arrive by
+# invitation.
+version: 1
+metadata:
+  name: leclabs - Passkey sign-in
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Authentication flow
+      required: true
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    identifiers:
+      name: default-authentication-mfa-validation
+    id: mfa-validation
+    attrs:
+      not_configured_action: skip
+  - model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      # The serializer needs the field list again; these are the default's.
+      user_fields:
+        - email
+        - username
+      webauthn_stage: !KeyOf mfa-validation
+      enrollment_flow: null
+      passwordless_flow: null
