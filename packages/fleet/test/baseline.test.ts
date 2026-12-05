@@ -55,6 +55,17 @@ describe('rendering the baseline into a HOME', () => {
     }
   });
 
+  it('exempts fleet, and only fleet, from the release-age hold on every host', () => {
+    for (const os of ['linux', 'macos'] as const) {
+      const home = tempHome();
+      renderBaseline(platformAt(home, { os }), {});
+      const base = parse(read(home, 'fleet-base/mise.toml')) as Doc;
+      expect(base.settings.minimum_release_age_excludes).toEqual([
+        'npm:@leclabs/fleet',
+      ]);
+    }
+  });
+
   it('puts the host icon in the prompt config', () => {
     const home = tempHome();
     renderBaseline(platformAt(home), { icon: '🔥' });

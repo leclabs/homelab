@@ -5,10 +5,10 @@
 #   curl -fsSL <url>/install.sh | sh -s -- [fleet init flags]
 #
 # Everything after `--` goes to `fleet init` (--icon, --wallpaper, --layers).
-# FLEET_VERSION pins a version; fleet follows `latest` otherwise. A release
-# reaches a host a day after it is published, on purpose: mise hides each
-# version for 24h (`minimum_release_age`), so a bad release can be pulled
-# before any host takes it.
+# FLEET_VERSION pins a version; fleet follows `latest` otherwise. fleet is
+# exempt from mise's 24h hold on new npm versions (`minimum_release_age`), so a
+# release reaches a host as soon as it is published; every other tool keeps the
+# hold.
 # FLEET_SOURCE=<path to a packed tarball> installs that tarball instead of the
 # package from npm, to test a build before it is published.
 set -eu
@@ -55,7 +55,12 @@ else
   # weekly downloads, a name like a popular package, or a newly registered
   # name) unless the tool entry sets `allow_low_downloads`. The options are
   # stored on the tool's entry in the global config, so `mise upgrade` (fleet
-  # update) keeps them. The 24h `minimum_release_age` is left as mise has it.
+  # update) keeps them.
+  #
+  # mise hides each new npm version for 24h (`minimum_release_age`). fleet is
+  # leclabs' own package, so it is exempt: `minimum_release_age_excludes` lists
+  # it, in config.toml for `fleet update` and in the environment of the
+  # `mise use` below, which resolves `latest`. Every other tool keeps the hold.
   #
   # fleet is a node program, and mise's npm backend installs node for its own
   # use only, so the entry's `node` gives the package its own node. A node the
@@ -64,7 +69,14 @@ else
   # The entry goes to config.toml by path: `mise use --global` writes to
   # config.local.toml when that file exists and config.toml does not, and
   # config.local.toml is the user's own (it holds secrets).
-  "$mise" use --path "$HOME/.config/mise/config.toml" "npm:@leclabs/fleet[allow_low_downloads=true,node=lts]@${FLEET_VERSION:-latest}"
+  config="$HOME/.config/mise/config.toml"
+  exclude="npm:@leclabs/fleet"
+  # `mise settings add` writes to config.local.toml when that file exists and
+  # config.toml does not, so MISE_GLOBAL_CONFIG_FILE names the target. It
+  # appends without checking, so the entry is added once.
+  grep -qs "^minimum_release_age_excludes.*$exclude" "$config" ||
+    MISE_GLOBAL_CONFIG_FILE="$config" "$mise" settings add minimum_release_age_excludes "$exclude"
+  MISE_MINIMUM_RELEASE_AGE_EXCLUDES="$exclude" "$mise" use --path "$config" "${exclude}[allow_low_downloads=true,node=lts]@${FLEET_VERSION:-latest}"
   run_fleet() { "$mise" exec -- fleet "$@"; }
 fi
 
