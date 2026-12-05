@@ -1,0 +1,31 @@
+# Renovate, the nightly pull requests for every pinned dependency of this
+# repository (design/decisions/0005). A one-shot: `mise run renovate` runs it,
+# and so does the timer `mise run timers` installs. RENOVATE_TOKEN comes from
+# the environment `mise run renovate` decrypts out of secrets.sops.env
+# (design/decisions/0006). What Renovate updates is renovate.json at the
+# repository root, read from the repository's default branch.
+name: renovate
+
+services:
+  renovate:
+    image: renovate/renovate:45.15.3@sha256:f4c70585410bf5dde200c00985dd518991257dad21d55e455e071269a0fbe726
+    restart: "no"
+    # Writable root filesystem, discarded with the container: Renovate installs
+    # the tools a lockfile update needs (node, pnpm) under /opt/containerbase,
+    # which the image makes group-writable for its own user and no one else.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      RENOVATE_TOKEN:
+      RENOVATE_PLATFORM: github
+      RENOVATE_REPOSITORIES: leclabs/homelab
+      RENOVATE_GIT_AUTHOR: homelab-renovate <homelab-renovate@users.noreply.leclabs.ai>
+      # renovate.json is committed; Renovate never opens an onboarding PR.
+      RENOVATE_ONBOARDING: "false"
+      RENOVATE_REQUIRE_CONFIG: required
+      RENOVATE_BASE_DIR: /tmp/renovate
+      LOG_LEVEL: info
+    tmpfs:
+      - /tmp:size=1g

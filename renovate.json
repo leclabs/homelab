@@ -1,0 +1,26 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "baseBranchPatterns": ["main"],
+  "pinDigests": true,
+  "dependencyDashboard": { "enabled": true },
+  "osvVulnerabilityAlerts": true,
+  "prHourlyLimit": 0,
+  "semanticCommits": "enabled",
+  "semanticCommitScope": "deps",
+  "enabledManagers": [
+    "docker-compose",
+    "dockerfile",
+    "github-actions",
+    "mise",
+    "npm"
+  ],
+  "packageRules": [
+    {
+      "description": "Every update commits as chore(deps), commitlint's conventional type; the preset's fix(deps) for production npm dependencies is overridden",
+      "matchPackageNames": ["*"],
+      "semanticCommitType": "chore"
+    }
+  ],
+  "automerge": false
+}
