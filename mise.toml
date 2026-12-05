@@ -1,0 +1,52 @@
+# Source of truth for node and pnpm: package.json devEngines.
+[settings]
+idiomatic_version_file_enable_tools = ["node", "pnpm"]
+
+# Deploy tasks run from the repo root on the stack host.
+
+[tasks.up]
+description = "Bring a stack up: create the edge network, decrypt its secrets into the process, docker compose up -d --build"
+usage = 'arg "<stack>" help="the stack, a folder under stacks/"'
+run = '''
+set -eu
+stack="${usage_stack}"
+if [ ! -f "stacks/$stack/compose.yaml" ]; then
+  echo "error: stacks/$stack/compose.yaml not found; stack '$stack' does not exist" >&2
+  exit 1
+fi
+docker network inspect edge >/dev/null 2>&1 || docker network create edge
+cd "stacks/$stack"
+if [ -f secrets.sops.env ]; then
+  sops exec-env secrets.sops.env 'docker compose up -d --build'
+else
+  docker compose up -d --build
+fi
+'''
+
+[tasks.down]
+description = "Take a stack down: docker compose down"
+usage = 'arg "<stack>" help="the stack, a folder under stacks/"'
+run = '''
+set -eu
+stack="${usage_stack}"
+if [ ! -f "stacks/$stack/compose.yaml" ]; then
+  echo "error: stacks/$stack/compose.yaml not found; stack '$stack' does not exist" >&2
+  exit 1
+fi
+cd "stacks/$stack"
+docker compose down
+'''
+
+[tasks.logs]
+description = "Follow a stack's logs: docker compose logs -f"
+usage = 'arg "<stack>" help="the stack, a folder under stacks/"'
+run = '''
+set -eu
+stack="${usage_stack}"
+if [ ! -f "stacks/$stack/compose.yaml" ]; then
+  echo "error: stacks/$stack/compose.yaml not found; stack '$stack' does not exist" >&2
+  exit 1
+fi
+cd "stacks/$stack"
+docker compose logs -f
+'''
