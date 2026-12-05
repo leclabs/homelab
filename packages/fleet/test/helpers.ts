@@ -50,6 +50,7 @@ export interface Call {
   command: string;
   args: string[];
   env?: NodeJS.ProcessEnv;
+  cwd?: string;
   inherit?: boolean;
 }
 
@@ -76,6 +77,7 @@ export function testContext(
       command,
       args,
       env: options?.env,
+      cwd: options?.cwd,
       inherit: options?.inherit,
     };
     calls.push(call);
