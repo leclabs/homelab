@@ -1,0 +1,9 @@
+# Node workspace members live directly under packages/ (one dir = one package).
+# stacks/, images/ and workers/ are plain folders, not members.
+packages:
+  - "packages/*"
+
+# Native deps permitted to run install scripts. pnpm hard-fails the install
+# (ERR_PNPM_IGNORED_BUILDS) on an unlisted build.
+allowBuilds:
+  "@biomejs/biome": true

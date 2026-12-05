@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.turbo/
+*.tsbuildinfo
+.DS_Store
+*.log
+
+# Plaintext secrets and decrypted copies never enter the repository; a stack's
+# secrets are committed only as SOPS ciphertext (design/decisions/0006).
+*.env
+*.dec*
+!*.sops.env

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  // agentGuidance off: turbo would otherwise write a managed block into a
+  // hand-authored AGENTS.md when an AI agent is detected.
+  "agentGuidance": false,
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    // Tests are never cached: a hit replays a previous green log without
+    // running the test.
+    "test": {
+      "dependsOn": ["^build"],
+      "cache": false
+    }
+  }
+}
