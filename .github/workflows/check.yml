@@ -1,19 +1,25 @@
 # The check, the same one a developer runs locally: checkout, the pinned
 # toolchain and the frozen install, then `pnpm check`.
+#
+# Callable, so release.yml runs it as a separate job: the check holds
+# `contents: read` and no credential, and only the job that needs it holds
+# `id-token: write`. A push to main is checked by that call, not by a second
+# run of its own.
 name: check
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a superseded pull request run is cancelled; the run the release
+  # calls is never cut short.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:

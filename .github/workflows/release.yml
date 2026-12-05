@@ -1,0 +1,88 @@
+# The release of @leclabs/fleet to npm, `latest`.
+#
+# Two jobs, deliberately. `check` is the one check (check.yml, the local
+# `pnpm check`) on its own clone with `contents: read` and no credential.
+# `release` is the only job holding `id-token: write`, and it cannot start
+# until `check` is green, so the credential is never held while the
+# repository's own test code runs.
+#
+# changesets/action keeps one PR, "chore(release): version packages", that
+# applies the pending changesets; merging it makes the next run publish what
+# the PR versioned (scripts/release.sh). Publishing authenticates by npm
+# trusted publishing (OIDC) with provenance: no token is stored. The trusted
+# publisher is configured on npmjs.com for this repository and this workflow
+# file, release.yml.
+#
+# cancel-in-progress is false, and that is not a default: a cancelled
+# publish is a half-published release.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
+  release:
+    needs: check
+    # A manual dispatch on another branch never reaches the job holding the credential.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # push the release PR branch, the tags, the GitHub Releases
+      pull-requests: write # open and update the release PR
+      id-token: write # npm trusted publishing and provenance (OIDC)
+    env:
+      HUSKY: "0"
+    steps:
+      # fetch-depth: 0 is required: `changeset tag` reads all tags, the
+      # changelog resolves the commit that added each changeset, and the
+      # action diffs against the base. A shallow clone makes all three
+      # quietly wrong.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # pnpm and Node both come out of package.json devEngines.
+      - uses: pnpm/action-setup@v6
+
+      # registry-url writes the .npmrc that points pnpm at the registry.
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - id: changesets
+        uses: changesets/action@v1
+        with:
+          version: pnpm run version-packages
+          publish: pnpm run release
+          # The action's default commit message, "Version Packages", fails
+          # commitlint's conventional config; main's history is
+          # conventional, release commits included.
+          commit: "chore(release): version packages"
+          title: "chore(release): version packages"
+          createGithubReleases: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROVENANCE: "1"
+
+      - name: published
+        if: steps.changesets.outputs.published == 'true'
+        env:
+          PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
+        run: echo "$PUBLISHED" >> "$GITHUB_STEP_SUMMARY"
