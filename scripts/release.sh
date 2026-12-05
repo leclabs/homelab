@@ -35,6 +35,7 @@ dry=''
 pnpm build
 
 # The publishable set: not private and not ignored by changesets.
+# shellcheck disable=SC2016 # the JavaScript is single-quoted so the shell leaves its backticks and ${} alone
 node -e '
 const { readFileSync, readdirSync } = require("node:fs");
 const ignored = new Set(JSON.parse(readFileSync(".changeset/config.json", "utf8")).ignore ?? []);
