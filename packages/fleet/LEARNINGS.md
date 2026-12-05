@@ -143,11 +143,9 @@ its OS documents, and it inherits its caller's PATH. With GNU's directories firs
 on a Mac's PATH, macOS-style calls fail: `stat -f %m` reads `%m` as a file
 system, `sed -i ''` takes the empty argument as its script and leaves the file
 unchanged, `date -v-1d` is an invalid option, and `mktemp -t demo` wants X's.
-Mac-only scripts use these forms (`~/workspaces/wall2wall/deploy-ios.sh` bumps
+Mac-only scripts use these forms (a release script that bumps a version in
 Cargo.toml with `sed -i ''`), and so do agents, which are told the platform is
-darwin: the Claude Code sessions recorded under
-`~/workspaces/playground/packages/claude-code-session-analysis` use `sed -i ''`,
-and omp's builtins translate `stat -f`, `tail -r` and `mktemp -t` as "macOS
+darwin: recorded Claude Code sessions use `sed -i ''`, and omp's builtins translate `stat -f`, `tail -r` and `mktemp -t` as "macOS
 muscle memory". A bash started by launchd still finds the BSD tools, so one
 script would behave differently depending on what launched it.
 

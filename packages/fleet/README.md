@@ -28,14 +28,14 @@ curl -fsSL <url> | sh -s -- --icon 🔥 --layers docker
 
 Prerequisites on a minimal image: `curl`, `git` and `ca-certificates` for
 `install.sh` and `fleet apply`, and `libatomic1` for the node that mise
-installs. A desktop or server install has them; `sudo fleet apply --machine`
+installs. A desktop or server install has them; `fleet apply --machine`
 installs git and libatomic1.
 
 Then:
 
 ```sh
-sudo fleet apply --machine   # packages, system files, accounts: needs root
-fleet apply                  # dotfiles, tools, shell, timer: your own user
+fleet apply --machine   # packages, system files, accounts: asks sudo
+fleet apply             # dotfiles, tools, shell, timer: your own user
 ```
 
 Either order works; the machine layer first installs what the user layer
@@ -74,7 +74,7 @@ yours and left alone.
 
 | Layer       | When              | Holds                                                                                                                                                                                      |
 | ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `base`      | every host        | CLI toolkit, runtimes, git, containers (podman), the shell, prompt, terminal and editor dotfiles, Claude Code and omp                                                                      |
+| `base`      | every host        | CLI toolkit, runtimes, git, containers (podman), the shell, prompt, terminal and editor dotfiles, and the installers of Claude Code and omp                                                |
 | `linux`     | Linux             | apt sources and packages, apps from snap and flatpak, pnpm's home, the self-update timer                                                                                                   |
 | `macos`     | macOS             | casks, the GNU userland under g-names, the Command Line Tools, the Dock, pointer and shortcuts, the self-update agent                                                                      |
 | `macos-x64` | Intel Mac         | the formulae mise's brew manager skips on Intel, from their vendors' release builds                                                                                                        |
@@ -83,15 +83,15 @@ yours and left alone.
 
 ## Commands
 
-| Command                          | What it does                                                                                                                                          |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fleet init`                     | Creates `host.toml`, or completes the one there. Asks only what it cannot detect, and only on a terminal. Flags: `--icon`, `--wallpaper`, `--layers`. |
-| `fleet config get <key>`         | Prints a key; a list prints comma-separated. Exits 1 when the key is not set.                                                                         |
-| `fleet config set <key> [value]` | Sets a key, or removes it when no value is given. `layers` takes a comma-separated list. The file is written only when the result is valid.           |
-| `fleet apply`                    | The user layer. Renders the layers, runs the user parts of `mise bootstrap`, then applies the wallpaper. `--dry-run` shows the changes.               |
-| `sudo fleet apply --machine`     | The machine layer: the parts that need root. `--dry-run` shows the changes. Refuses to run without root.                                              |
-| `fleet update`                   | Upgrades the fleet package through mise (`mise upgrade npm:@leclabs/fleet`), then mise (`mise self-update`). A mise that cannot update itself warns.  |
-| `fleet verify`                   | A stub: prints `not yet implemented` and exits 0. A later task builds the acceptance check.                                                           |
+| Command                          | What it does                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fleet init`                     | Creates `host.toml`, or completes the one there. Asks only what it cannot detect, and only on a terminal. Flags: `--icon`, `--wallpaper`, `--layers`.                                                                                                                                                                                        |
+| `fleet config get <key>`         | Prints a key; a list prints comma-separated. Exits 1 when the key is not set.                                                                                                                                                                                                                                                                |
+| `fleet config set <key> [value]` | Sets a key, or removes it when no value is given. `layers` takes a comma-separated list. The file is written only when the result is valid.                                                                                                                                                                                                  |
+| `fleet apply`                    | The user layer. Renders the layers, saves and replaces the files it owns, runs the user parts of `mise bootstrap`, then applies the wallpaper. `--dry-run` writes nothing and shows the changes; `--upgrade` also upgrades the tools.                                                                                                        |
+| `fleet apply --machine`          | The machine layer: the parts that need root. fleet asks sudo to run itself (`sudo <node> <fleet> apply --machine`), so the sudo on a stock Ubuntu, whose PATH holds no mise node, is enough. Also runs as `sudo fleet apply --machine` where fleet is on root's PATH. `--dry-run` shows the changes, `--upgrade` also upgrades the packages. |
+| `fleet update`                   | Upgrades the fleet package through mise (`mise upgrade npm:@leclabs/fleet`), then mise (`mise self-update`). A mise that cannot update itself warns.                                                                                                                                                                                         |
+| `fleet verify`                   | A stub: prints `not yet implemented` and exits 0. A later task builds the acceptance check.                                                                                                                                                                                                                                                  |
 
 ## The user and machine split
 
@@ -111,7 +111,7 @@ for it:
 | machine | `services`, `firewall`                                                             | System services and the host firewall need root.                                                                                                                                                |
 | machine | `user`                                                                             | The login shell: mise adds it to `/etc/shells`, then runs `chsh` for `SUDO_USER` ([shell](https://mise.jdx.dev/bootstrap/shell.html)).                                                          |
 | machine | `macos-launchd-daemons`, `final-hook`                                              | LaunchDaemons run as root; the `final` hook regenerates the boot menu on an NVIDIA host.                                                                                                        |
-| neither | `compose`                                                                          | The baseline declares no Compose project.                                                                                                                                                       |
+| neither | `compose`, `ssh`                                                                   | Left out on purpose: the baseline declares no Compose project and no ssh trust (fleet holds no inventory and no hub).                                                                           |
 
 Three settings keep the scopes apart:
 
@@ -121,22 +121,67 @@ Three settings keep the scopes apart:
   and `brew,brew-cask` on macOS, so `flatpak-user` apps install for the user in
   the user run and never for root.
 - Both runs read the account's `~/.config/mise` through `MISE_CONFIG_DIR`, so
-  `sudo fleet apply --machine` configures the account that ran `sudo`, not root.
-  What root writes there is handed back to that account.
+  `fleet apply --machine` configures the account that ran it, not root. What
+  root writes there is handed back to that account.
 
 On macOS the machine run's Homebrew steps rely on mise's own handling of
 `sudo mise` (the prefix belongs to `SUDO_USER`); that path is not yet exercised
 on a Mac.
 
+`mise bootstrap` accepts 20 parts, and fleet pins them in one list
+(`BOOTSTRAP_PARTS`): ten are the user's, eight the machine's, two left out. A
+test holds the three lists disjoint and equal to it.
+
+## Files fleet owns
+
+The user layer links these files from the baseline, and replaces whatever the
+host holds there:
+
+- `~/.config/git/config`
+- `~/.config/starship.toml`
+- `~/.config/atuin/config.toml`
+- `~/.config/ghostty/config.ghostty`
+- `~/.config/ghostty/themes/LexLight` and `~/.config/ghostty/themes/LexDark`
+
+`fleet apply` always takes them over, so the unattended timer never stalls on a
+file of yours. It saves each file it replaces first, as it was, under
+`~/.local/share/fleet/backups/<UTC time>/`, at its path relative to your home,
+and prints where. To get one back, copy it over the link:
+
+```sh
+rm ~/.config/git/config
+cp -a ~/.local/share/fleet/backups/<UTC time>/.config/git/config ~/.config/git/config
+```
+
+fleet takes the path over again on its next run, so a setting worth keeping
+goes where the tool reads a second file. `mise bootstrap --force-dotfiles`
+itself keeps no copy, which is why fleet saves them.
+
+Your own settings go where the tool reads a second file, so fleet never meets
+them:
+
+- git: `~/.gitconfig`, which git reads after `~/.config/git/config`. The
+  baseline sets no `user.name` or `user.email`; set yours there.
+- Shell startup files (`~/.zshrc`, `~/.zshenv`, `~/.zprofile`): fleet writes
+  only between its `# >>> mise:… >>>` markers; your lines outside them stay.
+- Anything else in `~/.config/mise`: `config.toml`, `config.local.toml` and
+  your own `conf.d` fragments, which fleet never rewrites.
+
+A real file where fleet only links a command (`~/.local/bin/bat`, `fd`) is left
+alone.
+
 ## Self-update
 
-`fleet apply` declares a daily timer that runs `fleet update && fleet apply` as
-the user: `dev.mise.fleet-update.timer` through `[bootstrap.linux.systemd.units]`
-on Linux, and a `dev.mise.fleet-update` LaunchAgent at 04:00 on macOS. So the
+`fleet apply` declares a daily timer that runs `fleet update && fleet apply
+--upgrade` as the user, so a host stays current, not only converged:
+`dev.mise.fleet-update-daily.timer` (it runs `dev.mise.fleet-update.service`)
+through `[bootstrap.linux.systemd.units]` on Linux, and a
+`dev.mise.fleet-update` LaunchAgent at 04:00 on macOS. So the
 user layer installs its own updater, and the timer needs no root. On a server
 without a login session, `sudo loginctl enable-linger $USER` keeps the user's
 systemd manager, and so the timer, running. The machine layer is not on the
-timer: it runs when the operator runs `sudo fleet apply --machine`.
+timer: it runs when the operator runs `fleet apply --machine`, with
+`--upgrade` to upgrade the packages too.
 
 On a host with no systemd user manager (a container), mise skips the units and
 ends its run with a follow-up note.
@@ -144,10 +189,16 @@ ends its run with a follow-up note.
 ## Development
 
 ```sh
-pnpm check                               # build, lint, typecheck, tests: the one check
-packages/fleet/test/container.sh         # install and apply in an ubuntu:26.04 container
+pnpm check                                    # build, lint, typecheck, tests: the one check
+packages/fleet/test/container.sh              # the user layer in an ubuntu:26.04 container
+packages/fleet/test/container.sh --systemd    # ... with systemd, so the timer installs too
+packages/fleet/test/container.sh --machine    # the machine layer with docker, as a sudo user
 ```
 
-`test/container.sh` needs podman and the network. It packs the package, then in
-a fresh `ubuntu:26.04` container installs the prerequisites as root and runs
-`install.sh` and `fleet apply` as a user with no sudo.
+`test/container.sh` needs podman and the network. It packs the package and runs
+in a fresh `ubuntu:26.04` container. The first two install the prerequisites as
+root, then run `install.sh` and `fleet apply` as a user with no sudo, once on a
+home that already holds a `~/.config/git/config` of its own. `--machine` boots
+systemd and gives the user sudo, runs `fleet apply --machine` with the docker
+layer, and checks docker-ce is installed, the user is in `docker`, and
+`/etc/docker/daemon.json` sets the `local` log driver.
