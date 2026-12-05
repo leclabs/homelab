@@ -1,0 +1,3 @@
+# The check, the same one CI runs: build, lint, typecheck and the deterministic
+# tests, each failing the whole.
+pnpm check
