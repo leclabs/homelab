@@ -2,6 +2,13 @@
 [settings]
 idiomatic_version_file_enable_tools = ["node", "pnpm"]
 
+# Secrets and their guard: `up` decrypts with sops (design/decisions/0006), age
+# makes host keys, gitleaks scans for committed credentials (pre-commit, CI).
+[tools]
+age = "1.4.0"
+gitleaks = "8.30.1"
+sops = "3.13.3"
+
 # Deploy tasks run from the repo root on the stack host. Each sets `stack` and
 # sources scripts/stack.sh, which fails when stacks/<stack>/compose.yaml is
 # absent and changes into the stack.

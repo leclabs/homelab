@@ -42,3 +42,21 @@ jobs:
           HUSKY: "0"
 
       - run: pnpm check
+
+  # Credentials in any commit of the history fail the check; a stack's secrets
+  # are SOPS ciphertext (design/decisions/0006) and are not findings.
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The full history, not the shallow default.
+          fetch-depth: 0
+
+      # The version comes from mise.toml.
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: gitleaks
+
+      - run: gitleaks git --redact --no-banner
