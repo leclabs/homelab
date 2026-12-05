@@ -1,0 +1,168 @@
+#!/bin/sh
+# Installs and applies fleet in a fresh ubuntu:26.04 container, the way a new
+# host meets it. Needs podman and the network.
+#
+#   test/container.sh              the user layer, as a user with no sudo, and the
+#                                  machine layer planned
+#   test/container.sh --systemd    the same in a container that boots systemd, so
+#                                  the self-update timer is installed too
+#   test/container.sh --machine    the machine layer with docker, as a user with
+#                                  sudo: `fleet apply --machine` asks sudo itself
+#
+# Both user-layer runs start with a git config of the user's own in the way, and
+# check it is replaced and saved. PODMAN overrides the podman command.
+set -eu
+
+mode="${1:-plain}"
+podman="${PODMAN:-podman}"
+here="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+# The container user is not the owner of this directory, so it must be readable.
+chmod 755 "$work"
+name="fleet-container-$$"
+cleanup() {
+  $podman rm -f "$name" >/dev/null 2>&1 || true
+  $podman volume rm -f "$name-docker" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+(cd "$here" && pnpm pack --pack-destination "$work" >/dev/null)
+mv "$work"/leclabs-fleet-*.tgz "$work/fleet.tgz"
+cp "$here/install.sh" "$work/install.sh"
+
+# The root phase: what a minimal image lacks and the install needs. The user
+# has sudo only in the machine run.
+cat >"$work/root.sh" <<'EOF'
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+packages="curl git ca-certificates libatomic1"
+[ "${1:-}" = sudo ] && packages="$packages sudo"
+# shellcheck disable=SC2086
+apt-get install -y -qq --no-install-recommends $packages >/dev/null
+if [ "${1:-}" = sudo ]; then
+  echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/ubuntu
+elif command -v sudo >/dev/null 2>&1; then
+  echo "sudo is installed" >&2
+  exit 1
+fi
+EOF
+
+# What the user phases share: the environment, and a failure helper.
+cat >"$work/common.sh" <<'EOF'
+set -eu
+export HOME=/home/ubuntu
+if [ -d /run/user/1000 ]; then
+  export XDG_RUNTIME_DIR=/run/user/1000
+  export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+fi
+cd "$HOME"
+fail() {
+  echo "FAILED: $*" >&2
+  exit 1
+}
+EOF
+
+# The user layer: no root, no sudo, no password.
+cat >"$work/user.sh" <<'EOF'
+. /src/common.sh
+FLEET_SOURCE=/src/fleet.tgz sh /src/install.sh --icon 🔥 --layers docker
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+
+# A git config of the user's own is in the way of the baseline's.
+mkdir -p "$HOME/.config/git"
+printf '[user]\n\tname = Ada\n' >"$HOME/.config/git/config"
+
+fleet apply
+fleet apply
+
+[ -L "$HOME/.config/git/config" ] || fail "git config is not linked"
+[ -L "$HOME/.config/ghostty/config.ghostty" ] || fail "ghostty config is not linked"
+[ -f "$HOME/.zshrc" ] || fail ".zshrc is missing"
+grep -q 'printf "%s %s" "🔥"' "$HOME/.config/starship.toml" || fail "icon not in the prompt config"
+[ -d "$HOME/.local/share/zsh/plugins/fzf-tab" ] || fail "zsh plugins are missing"
+
+# The original is saved, and restorable.
+backup="$(find "$HOME/.local/share/fleet/backups" -path '*/.config/git/config' -type f | head -n 1)"
+[ -n "$backup" ] || fail "the replaced git config was not saved"
+grep -q 'name = Ada' "$backup" || fail "the saved git config is not the original"
+rm "$HOME/.config/git/config"
+cp -a "$backup" "$HOME/.config/git/config"
+grep -q 'name = Ada' "$HOME/.config/git/config" || fail "the original did not restore"
+
+if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+  unit="$HOME/.config/systemd/user"
+  [ -f "$unit/dev.mise.fleet-update.service" ] || fail "timer service unit is missing"
+  [ -f "$unit/dev.mise.fleet-update-daily.timer" ] || fail "timer unit is missing"
+  grep -q 'fleet update && fleet apply --upgrade' "$unit/dev.mise.fleet-update.service" || fail "the timer does not upgrade"
+  systemctl --user list-timers | grep -q fleet-update-daily || fail "timer is not scheduled"
+fi
+
+# The machine layer, planned: it lists the docker layer's packages.
+MISE_SYSTEM_PACKAGES_MANAGERS=apt,snap mise bootstrap plan --unprivileged >/tmp/plan.txt
+grep -q 'package:apt:docker-ce ' /tmp/plan.txt || fail "the plan lacks docker-ce"
+grep -q 'package:apt:docker-compose-plugin' /tmp/plan.txt || fail "the plan lacks the compose plugin"
+
+# A dry run writes nothing under the mise config.
+before="$(find "$HOME/.config/mise" | sort | xargs ls -ld --time-style=+%s)"
+fleet apply --dry-run >/dev/null
+after="$(find "$HOME/.config/mise" | sort | xargs ls -ld --time-style=+%s)"
+[ "$before" = "$after" ] || fail "a dry run changed ~/.config/mise"
+echo "container test passed"
+EOF
+
+# The machine layer with docker, as a user with sudo.
+cat >"$work/machine.sh" <<'EOF'
+. /src/common.sh
+FLEET_SOURCE=/src/fleet.tgz sh /src/install.sh --icon 🔥 --layers docker
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+
+fleet apply --machine
+
+dpkg -s docker-ce >/dev/null 2>&1 || fail "docker-ce is not installed"
+id -nG ubuntu | tr ' ' '\n' | grep -qx docker || fail "ubuntu is not in the docker group"
+grep -q '"log-driver": "local"' /etc/docker/daemon.json || fail "daemon.json does not set the local log driver"
+echo "container test passed"
+EOF
+
+run_user() {
+  $podman exec -u ubuntu "$name" sh "/src/$1"
+}
+
+case "$mode" in
+  plain)
+    $podman run --rm --name "$name" -v "$work:/src:ro" docker.io/library/ubuntu:26.04 sh -c \
+      'sh /src/root.sh && runuser -u ubuntu -- sh /src/user.sh'
+    ;;
+  --systemd | --machine)
+    cat >"$work/Containerfile" <<'EOF'
+FROM docker.io/library/ubuntu:26.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd systemd-sysv dbus dbus-user-session libpam-systemd >/dev/null
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]
+EOF
+    $podman build -q -t fleet-container-systemd "$work" >/dev/null
+    # dockerd must start for `fleet apply --machine` to finish: the machine
+    # container is privileged, with its own volume under /var/lib/docker, which
+    # overlayfs cannot sit on top of the container's own overlay.
+    extra=""
+    [ "$mode" = --machine ] && extra="--privileged -v $name-docker:/var/lib/docker"
+    # shellcheck disable=SC2086
+    $podman run -d --name "$name" --systemd=always $extra -v "$work:/src:ro" fleet-container-systemd >/dev/null
+    $podman exec "$name" systemctl is-system-running --wait >/dev/null || true
+    if [ "$mode" = --machine ]; then
+      $podman exec "$name" sh /src/root.sh sudo
+    else
+      $podman exec "$name" sh /src/root.sh
+    fi
+    $podman exec "$name" loginctl enable-linger ubuntu
+    $podman exec "$name" sh -c 'while [ ! -S /run/user/1000/bus ]; do sleep 1; done'
+    if [ "$mode" = --machine ]; then run_user machine.sh; else run_user user.sh; fi
+    ;;
+  *)
+    echo "usage: test/container.sh [--systemd | --machine]" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,36 @@
+# Intel Mac layer, which fleet adds after the macos layer on macOS x86_64 alone.
+# mise's brew manager does not run on an Intel Mac and skips every formula; each
+# comes instead from its vendor's release build through mise's registry
+# (LEARNINGS.md, "An Intel Mac takes its formulae from their vendors' release
+# builds"). Each entry was installed on an Intel Mac with mise 2026.11.10. Casks
+# still install through brew-cask.
+#
+# Left to macOS's own program: bash, git (the Command Line Tools'), and the GNU
+# g-names (gstat, gsed, gdate, gawk, ggrep), which have no Intel build.
+# Left out: btop and podman (no x86_64 macOS build), podman-compose (no engine
+# to drive; Podman Desktop sets up its own), ffmpeg (conda only) and tree.
+[tools]
+bat = "latest"
+dust = "latest"
+eza = "latest"
+fd = "latest"
+fzf = "latest"
+gh = "latest"
+git-lfs = "latest"
+jq = "latest"
+lazygit = "latest"
+neovim = "latest"
+ripgrep = "latest"
+shellcheck = "latest"
+shfmt = "latest"
+starship = "latest"
+zoxide = "latest"
+# delta publishes no x86_64 macOS build; it is built from its crates.io source
+# with the rust config.toml declares, linked by the Command Line Tools. git's
+# pager is delta on every host.
+"cargo:git-delta" = "latest"
+
+# atuin likewise: config.toml declares it, and on an Intel Mac it builds from
+# crates.io. Every shell starts it, so it cannot be left out.
+[tool_alias]
+atuin = "cargo:atuin"

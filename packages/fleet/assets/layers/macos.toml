@@ -1,0 +1,163 @@
+# macOS layer: apps through mise's brew-cask manager, and the GNU userland under
+# its g-prefixed names (gstat, gsed, gdate, gawk, ggrep), beside macOS's own
+# commands. mise installs every formula and cask into /opt/homebrew itself;
+# Homebrew is not installed. Packages, the Command Line Tools hook and the
+# system files are the machine layer's; the desktop settings, the Dock, the
+# dotfiles and the self-update agent are the user layer's.
+
+[bootstrap.packages]
+"brew:coreutils" = "latest"
+"brew:gawk" = "latest"
+"brew:gnu-sed" = "latest"
+"brew:grep" = "latest"
+# JetBrains Mono for every app; Ghostty draws the Nerd Font symbols itself.
+"brew-cask:font-jetbrains-mono" = "latest"
+"brew-cask:chatgpt" = "latest"
+"brew-cask:ghostty" = "latest"
+"brew-cask:google-chrome" = "latest"
+"brew-cask:obsidian" = "latest"
+"brew-cask:podman-desktop" = "latest"
+"brew-cask:slack" = "latest"
+"brew-cask:stats" = "latest"
+"brew-cask:tailscale-app" = "latest"
+"brew-cask:visual-studio-code" = "latest"
+"brew-cask:whatsapp" = "latest"
+
+# An app already in /Applications is adopted in place rather than replaced, so a
+# Mac moving to mise keeps its apps, their open windows and their privacy grants.
+[bootstrap.brew]
+adopt = true
+
+# The Command Line Tools supply the compilers that build-essential supplies on
+# Ubuntu. softwareupdate installs them without the GUI prompt.
+[bootstrap.hooks.pre-packages]
+description = "Install the Command Line Tools when missing"
+run = '''
+if ! xcode-select -p >/dev/null 2>&1; then
+  marker=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress
+  touch "$marker"
+  label="$(softwareupdate --list 2>/dev/null | sed -n 's/^\* Label: \(Command Line Tools.*\)$/\1/p' | tail -1)"
+  sudo softwareupdate --install "$label" --agree-to-license
+  rm -f "$marker"
+fi
+'''
+
+# The command-line launcher the Tailscale app's own CLI integration installs,
+# the same for the app's App Store and standalone builds.
+[bootstrap.directories."/usr/local/bin"]
+owner = "root"
+group = "wheel"
+mode = "0755"
+
+[bootstrap.files."/usr/local/bin/tailscale"]
+owner = "root"
+group = "wheel"
+mode = "0755"
+content = '''
+#!/bin/sh
+/Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
+'''
+
+# The self-update agent: daily at 04:00, `fleet update && fleet apply --upgrade`
+# as the user. A LaunchAgent gets launchd's environment, so PATH names the shims that
+# resolve fleet.
+[bootstrap.macos.launchd.agents.fleet-update]
+program = "/bin/sh"
+args = ["-c", "fleet update && fleet apply --upgrade"]
+start_calendar_interval = [{ hour = 4, minute = 0 }]
+process_type = "Background"
+environment = { PATH = "{{ env.HOME }}/.local/share/mise/shims:{{ env.HOME }}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" }
+stdout_path = "~/Library/Logs/fleet-update.log"
+stderr_path = "~/Library/Logs/fleet-update.log"
+
+# The desktop every Mac shares; only what differs from
+# macOS's defaults is declared.
+[bootstrap.settings.macos.dock]
+apps = [
+  "/System/Applications/Apps.app",
+  "/Applications/Google Chrome.app",
+  "/Applications/Ghostty.app",
+  "/Applications/Visual Studio Code.app",
+  "/Applications/Tailscale.app",
+  "/System/Applications/Passwords.app",
+  "/System/Applications/System Settings.app",
+  "/Applications/Slack.app",
+  "/Applications/WhatsApp.app",
+  "/System/Applications/Messages.app",
+  "/Applications/ChatGPT.app",
+  "/System/Applications/Reminders.app",
+  "/System/Applications/Notes.app",
+  "/System/Applications/iPhone Mirroring.app",
+]
+
+# Accessibility → Display → Pointer: a larger pointer, green with a magenta
+# outline.
+[bootstrap.settings.macos.defaults."com.apple.universalaccess"]
+mouseDriverCursorSize = 2.018164752650177
+cursorIsCustomized = true
+cursorFill = { red = 0.0, green = 0.9834460616111755, blue = 0.0, alpha = 1.0 }
+cursorOutline = { red = 1.0, green = 0.0, blue = 0.976635754108429, alpha = 1.0 }
+
+# Keyboard Shortcuts → Input Sources: ⌃Space selects the previous input source
+# and ⌃⌥Space the next one, on every Mac.
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["60"]
+value = { enabled = true, value = { type = "standard", parameters = [32, 49, 262144] } }
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["61"]
+value = { enabled = true, value = { type = "standard", parameters = [32, 49, 786432] } }
+
+# Keyboard Shortcuts → Windows: the Arrange shortcuts, Quarters among them
+# (entries 244 to 247: fn⇧⌃⌥←, fn⇧⌃⌥→, fn⌃⌥←, fn⌃⌥→). Each entry sets one
+# shortcut and leaves the rest.
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["244"]
+value = { enabled = true, value = { type = "standard", parameters = [65535, 123, 9306112] } }
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["245"]
+value = { enabled = true, value = { type = "standard", parameters = [65535, 124, 9306112] } }
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["246"]
+value = { enabled = true, value = { type = "standard", parameters = [65535, 123, 9175040] } }
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["247"]
+value = { enabled = true, value = { type = "standard", parameters = [65535, 124, 9175040] } }
+
+# mise writes preferences but restarts nothing. The Dock relaunches to show its
+# apps, and activateSettings loads the shortcuts into the running session.
+[bootstrap.hooks.post-defaults]
+description = "Show the Dock and shortcuts in the running session"
+run = '''
+killall Dock 2>/dev/null || true
+/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>/dev/null || true
+'''
+
+[dotfiles]
+# mise links formulae into /opt/homebrew/bin but leaves PATH to the shell. Ahead
+# of /usr/bin it lets newer versions of macOS's own programs win (git, bash, jq);
+# GNU's differing tools stay under their g-names, so `stat` is still macOS's.
+"~/.zshenv/homebrew" = { block = 'path=(/opt/homebrew/bin /opt/homebrew/sbin $path)' }
+# pnpm's default home: `pnpm add -g` installs there. Its bin directory comes
+# last on PATH, so a package you add never replaces a command.
+"~/.zshenv/pnpm" = { block = '''
+export PNPM_HOME="$HOME/Library/pnpm"
+path+=("$PNPM_HOME/bin")''' }
+# /etc/zprofile runs path_helper, which moves the system directories back in
+# front; re-reading ~/.zshenv restores the order for login shells.
+"~/.zprofile/path" = { block = 'source "$HOME/.zshenv"' }

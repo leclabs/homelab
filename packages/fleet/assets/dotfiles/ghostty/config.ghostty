@@ -1,0 +1,13 @@
+# JetBrains Mono comes from each OS's own channel; the Nerd Font symbols the
+# prompt draws are built into Ghostty, so no patched font is needed.
+font-family = JetBrains Mono
+font-size = 14
+# The system appearance picks the theme; naming one theme alone pins it. The
+# prompt names terminal colors, so it follows whichever theme is drawn.
+theme = light:LexLight,dark:LexDark
+window-padding-x = 10
+window-padding-y = 10
+shell-integration = zsh
+# Ghostty's TERM is xterm-ghostty; ssh-terminfo installs that entry on each host
+# it connects to, so remote prompts and line wrapping render correctly.
+shell-integration-features = ssh-terminfo

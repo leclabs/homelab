@@ -1,0 +1,6 @@
+// Typecheck-only config for `test/**` — see `typecheck:test` in package.json.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["src", "test", "tsup.config.ts", "vitest.config.ts"]
+}

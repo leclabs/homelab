@@ -1,0 +1,31 @@
+# LexDark — Ghostty's theme when the system appearance is dark; LexLight is its
+# light pair. Each hue at its OWN gamut-cusp lightness (max chroma = most vivid /
+# "truest" form) for the normal band; only blue, unreadable at its cusp
+# (#0037ff), is lightened at the same hue to #3f78ff. The bright band sits about
+# halfway to white at the same hue, so each bright color keeps its hue and stays
+# apart from the foreground. Black is true black, bright black a muted grey at
+# 3:1 on the background, and the foreground the bright white, so no hue doubles
+# as plain text and no color vanishes into the background.
+palette = 0=#000000
+palette = 1=#ff0000
+palette = 2=#00ff00
+palette = 3=#ffff00
+palette = 4=#3f78ff
+palette = 5=#ff00ff
+palette = 6=#00ffff
+palette = 7=#bfe6bf
+palette = 8=#657365
+palette = 9=#ff8473
+palette = 10=#80ff80
+palette = 11=#ffff80
+palette = 12=#8db2ff
+palette = 13=#ff9afb
+palette = 14=#80ffff
+palette = 15=#f2fff2
+background = #262626
+foreground = #f2fff2
+cursor-color = #00ff00
+cursor-text = #262626
+selection-background = #4c594c
+selection-foreground = #f2fff2
+split-divider-color = #ff00ff

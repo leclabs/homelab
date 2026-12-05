@@ -1,0 +1,82 @@
+# Fleet Starship prompt: omp's status-line layout, with the host where omp shows
+# the agent. One line holds the left group [host  directory  git], a
+# rule, and the right group [last command's duration  clock]; the next line
+# is the character. omp's agent emoji and name map to the host emoji and name,
+# its turn timer to the last command's duration, its git counts to the same `*`
+# unstaged, `+` staged and `?` untracked.
+#
+# Every color is a terminal color name, never an exact one (hex or a 256-color
+# number): the active Ghostty theme gives each name its shade, so the prompt
+# follows LexLight and LexDark as the system appearance switches, on remote
+# hosts too. An exact or unknown color breaks that: starship names ANSI
+# magenta `purple`, and an unknown name draws uncolored. Roles: host
+# purple, separators and rule bright-black, directory bright-blue, branch and
+# staged green, unstaged yellow, untracked cyan, duration and clock white,
+# read-only and a failed command red.
+#
+# Glyphs are Nerd Font PUA + emoji; naive text edits strip them, so edit them by
+# codepoint.
+
+"$schema" = 'https://starship.rs/config-schema.json'
+add_newline = false
+
+format = """
+${custom.device}\
+[  ](bright-black)\
+$directory\
+$git_branch\
+$git_status \
+$fill \
+$cmd_duration\
+$time\
+\n$character"""
+
+# Parent directories dim and the repository root strong, as omp draws a path.
+[directory]
+style = "bright-blue"
+before_repo_root_style = "dimmed bright-blue"
+repo_root_style = "bold bright-blue"
+read_only_style = "red"
+format = "[ $path]($style)[$read_only]($read_only_style)"
+repo_root_format = "[ ]($style)[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style)"
+truncation_length = 3
+truncation_symbol = "…/"
+
+# The separator belongs to the git segment, so it shows only inside a repository.
+[git_branch]
+symbol = ""
+format = "[  ](bright-black)[$symbol $branch](green)"
+
+[git_status]
+format = "($modified$staged$untracked)"
+modified = "[ *${count}](yellow)"
+staged = "[ +${count}](green)"
+untracked = "[ ?${count}](cyan)"
+
+[cmd_duration]
+min_time = 2000
+format = "[$duration](white)[  ](bright-black)"
+
+[time]
+disabled = false
+time_format = "%R"
+format = "[ $time](white)"
+
+[fill]
+symbol = "─"
+style = "bright-black"
+
+[custom.device]
+when = true
+command = '''
+# The icon is the host's own, from host.toml (`fleet config set icon`). fleet
+# accepts only an emoji that needs no VS16 (U+FE0F): a VS16 emoji is
+# EAW=Neutral (1 cell) by the Unicode table but Ghostty draws it 2 cells wide,
+# so starship's $fill math is off by one and the status line overruns.
+printf "%s %s" "@ICON@" "$HOST"
+'''
+format = "[$output](purple)"
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"
