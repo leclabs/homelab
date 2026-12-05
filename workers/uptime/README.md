@@ -13,9 +13,10 @@ job's heartbeat, and an email goes to lex on each change of state.
 | `bozwell.ai`      | `GET https://bozwell.ai/`                     | 2xx-3xx |
 | `oidc.leclabs.ai` | `GET https://oidc.leclabs.ai/-/health/ready/` | 2xx     |
 
-| Job      | Heartbeat from                  | Down when        |
-| -------- | ------------------------------- | ---------------- |
-| `backup` | `scripts/backup.sh`, on success | none within 26 h |
+| Job        | Heartbeat from                    | Down when        |
+| ---------- | --------------------------------- | ---------------- |
+| `backup`   | `scripts/backup.sh`, on success   | none within 26 h |
+| `renovate` | `scripts/renovate.sh`, on success | none within 26 h |
 
 The cron is `*/5 * * * *`. Redirects are not followed, a probe gives up after
 10 s, and a check goes down after two consecutive failures and up again at the
@@ -41,9 +42,9 @@ Edit `src/config.ts`: a line in `CHECKS` (`name`, `url`, and `below`: `400` for
 2xx-3xx, `300` for 2xx) or in `JOBS` (`name` and `maxAgeMs`). Then:
 
 - A job pings with `sh scripts/ping.sh <name>` after it succeeds, from a
-  process with `UPTIME_PING_KEY` in its environment (the backup's secrets file
-  holds it; a job of another stack needs the key in its own secrets file, one
-  private key for every job).
+  process with `UPTIME_PING_KEY` in its environment (the secrets file of the
+  job's stack holds it, `stacks/backup` and `stacks/renovate` today: one
+  private key for every job, copied into each file).
 - Run `pnpm check`, then deploy.
 
 ## Heartbeat authentication
@@ -56,10 +57,11 @@ answers `204`; a missing or wrong signature, a timestamp more than 5 minutes
 from its clock, or a `(job, timestamp)` already used answers `401`; an
 unknown job `404`.
 
-The private key is `UPTIME_PING_KEY` in `stacks/backup/secrets.sops.env`
-(PKCS#8 DER, base64), generated straight into the encrypted file. To rotate it,
-generate a new pair, replace `UPTIME_PING_KEY` with `sops edit`, put the public
-half in `wrangler.json` `vars.PING_PUBLIC_KEY`, and deploy.
+The private key is `UPTIME_PING_KEY` (PKCS#8 DER, base64) in
+`stacks/backup/secrets.sops.env` and `stacks/renovate/secrets.sops.env`,
+generated straight into the encrypted file. To rotate it, generate a new pair,
+replace `UPTIME_PING_KEY` with `sops edit` in each of those files, put the
+public half in `wrangler.json` `vars.PING_PUBLIC_KEY`, and deploy.
 
 The Worker is served at `https://uptime.leclabs.ai` (a Workers custom domain,
 so it does not depend on the tunnel); `workers.dev` is off.
