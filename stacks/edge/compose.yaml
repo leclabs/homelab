@@ -14,7 +14,9 @@ services:
     volumes:
       - ./config.yml:/etc/cloudflared/config.yml:ro
     networks:
-      - edge
+      edge:
+        # The one address authentik trusts for client IPs (stacks/auth).
+        ipv4_address: 10.203.0.2
 
 networks:
   edge:
