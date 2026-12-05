@@ -91,7 +91,57 @@ yours and left alone.
 | `fleet apply`                    | The user layer. Renders the layers, saves and replaces the files it owns, runs the user parts of `mise bootstrap`, then applies the wallpaper. `--dry-run` writes nothing and shows the changes; `--upgrade` also upgrades the tools.                                                                                                        |
 | `fleet apply --machine`          | The machine layer: the parts that need root. fleet asks sudo to run itself (`sudo <node> <fleet> apply --machine`), so the sudo on a stock Ubuntu, whose PATH holds no mise node, is enough. Also runs as `sudo fleet apply --machine` where fleet is on root's PATH. `--dry-run` shows the changes, `--upgrade` also upgrades the packages. |
 | `fleet update`                   | Upgrades the fleet package through mise (`mise upgrade npm:@leclabs/fleet`), then mise (`mise self-update`). A mise that cannot update itself warns.                                                                                                                                                                                         |
-| `fleet verify`                   | A stub: prints `not yet implemented` and exits 0. A later task builds the acceptance check.                                                                                                                                                                                                                                                  |
+| `fleet verify`                   | The acceptance check: exits 0 when the host matches the baseline, 1 naming each failure. Writes nothing. `--json` prints the report as one JSON object. See [The acceptance check](#the-acceptance-check).                                                                                                                                   |
+
+## The acceptance check
+
+`fleet verify` passes when:
+
+1. `mise bootstrap status --missing` passes for the host's layers: every
+   declared package, repository, dotfile, shell block, login shell and tool is
+   in place. It reads the account's `~/.config/mise`, as the user layer does, so
+   it checks both layers: a host that has had `fleet apply` but not `fleet apply
+--machine` fails here, naming the missing packages.
+2. Every command a declared package or tool provides resolves, symlinks
+   followed, to that package or tool in an interactive shell (`zsh -ic`), a
+   login shell (`zsh -lc`) and a non-interactive one (`zsh -c`, the shell `ssh
+<host> <command>` gets). Each runs with the base `PATH` sshd hands a shell,
+   so what resolves is what the startup files give. A mise shim counts as the
+   tool `mise which` names. The commands of Claude Code and omp must resolve
+   under `~/.local`; Ubuntu's `batcat` and `fdfind` are also expected under
+   their upstream names, `bat` and `fd`.
+3. No alias or function hides a command; `ls`, `cat`, `top`, `stat`, `sed`,
+   `date`, `grep` and `awk` run the OS's own program (`/usr/bin` or `/bin`);
+   and the interactive shell starts without writing to stderr.
+4. Where the `nvidia` layer is on, the driver Ubuntu recommends is installed and
+   its version is the loaded kernel module's (`/proc/driver/nvidia/version`); a
+   mismatch, which a reboot resolves, fails.
+
+It warns, and still passes, for a second copy of a declared tool on `PATH`
+(copies in the OS's directories and mise's shims are not reported) and for a
+second `mise activate` outside mise's managed blocks. Nothing else you add
+beside the baseline is reported.
+
+An entry mise skips because the host cannot take it (no snap or systemd user
+manager in a container; on an Intel Mac, the formulae mise's brew manager
+skips, whose replacements the `macos-x64` layer declares as tools) is not
+drift: check 2 resolves the commands that matter.
+
+Each line names the failure; warnings come first, marked `!`, then failures,
+marked `✗`, then a count:
+
+```
+  ! [login] another node behind the declared one: /home/ada/.cargo/bin/node -> ...
+  ✗ [interactive] sed is an alias hiding the declared command
+  ✗ mise bootstrap status --missing:
+      tools     yq@4.54.3    4.54.3  missing
+118 commands checked, 2 failures, 1 warnings
+```
+
+With `--json` the report is one object: `ok`, `commands` (how many were
+checked), and `failures` and `warnings`, each a list of `{ "check", "message" }`
+where `check` is `bootstrap`, `resolution`, `shell`, `gpu` or `startup`. The exit
+code is the same.
 
 ## The user and machine split
 
@@ -191,7 +241,7 @@ ends its run with a follow-up note.
 ```sh
 pnpm check                                    # build, lint, typecheck, tests: the one check
 packages/fleet/test/container.sh              # the user layer in an ubuntu:26.04 container
-packages/fleet/test/container.sh --systemd    # ... with systemd, so the timer installs too
+packages/fleet/test/container.sh --systemd    # ... with systemd, so the timer installs too; then both layers and fleet verify
 packages/fleet/test/container.sh --machine    # the machine layer with docker, as a sudo user
 ```
 
@@ -201,4 +251,7 @@ root, then run `install.sh` and `fleet apply` as a user with no sudo, once on a
 home that already holds a `~/.config/git/config` of its own. `--machine` boots
 systemd and gives the user sudo, runs `fleet apply --machine` with the docker
 layer, and checks docker-ce is installed, the user is in `docker`, and
-`/etc/docker/daemon.json` sets the `local` log driver.
+`/etc/docker/daemon.json` sets the `local` log driver. The `--systemd` run
+then applies the machine layer as root without docker, applies the user layer
+again, and checks that `fleet verify` passes, and fails once a declared tool
+(yq) is removed, naming it.
