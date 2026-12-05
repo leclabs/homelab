@@ -23,6 +23,7 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write . && prettier --write \"**/*.md\"",
     "typecheck": "turbo run typecheck",
+    "typecheck:test": "turbo run typecheck:test",
     "changeset": "changeset",
     "prepare": "husky",
     "check": "pnpm build && pnpm lint && pnpm typecheck && pnpm test"

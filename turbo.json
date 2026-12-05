@@ -4,17 +4,27 @@
   // hand-authored AGENTS.md when an AI agent is detected.
   "agentGuidance": false,
   "tasks": {
+    // build is not cached: tsup emits content-hashed chunks and relies on
+    // `clean: true` to remove the previous generation, which a cache hit
+    // skips, so a restored dist mixes two builds.
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**"],
+      "cache": false
     },
     "typecheck": {
       "dependsOn": ["^build"]
     },
+    // A test tree may read its own package's build output, so its type-check
+    // names the package's own `build` as well as its dependencies'.
+    "typecheck:test": {
+      "dependsOn": ["^build", "build"]
+    },
     // Tests are never cached: a hit replays a previous green log without
-    // running the test.
+    // running the test. `typecheck:test` is a dependency of `test`, so the
+    // test tree is never left unchecked.
     "test": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "typecheck:test"],
       "cache": false
     }
   }
