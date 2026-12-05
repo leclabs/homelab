@@ -3,7 +3,9 @@
   "extends": ["config:recommended"],
   "baseBranchPatterns": ["main"],
   "pinDigests": true,
-  "dependencyDashboard": { "enabled": true },
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "osvVulnerabilityAlerts": true,
   "prHourlyLimit": 0,
   "semanticCommits": "enabled",
@@ -20,6 +22,13 @@
       "description": "Every update commits as chore(deps), commitlint's conventional type; the preset's fix(deps) for production npm dependencies is overridden",
       "matchPackageNames": ["*"],
       "semanticCommitType": "chore"
+    },
+    {
+      "description": "authentik's database: a PostgreSQL major waits for authentik to support it and moves by dump and restore, not by an image bump",
+      "matchFileNames": ["stacks/auth/compose.yaml"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ],
   "automerge": false

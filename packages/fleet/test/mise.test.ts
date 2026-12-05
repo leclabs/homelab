@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { FleetError } from '../src/exec';
 import {
   BOOTSTRAP_PARTS,
-  LEFT_OUT_PARTS,
-  MACHINE_PARTS,
-  USER_PARTS,
   bootstrapArgs,
+  LEFT_OUT_PARTS,
   locateMise,
+  MACHINE_PARTS,
   miseEnv,
+  USER_PARTS,
 } from '../src/mise';
 import { platformAt } from './helpers';
 

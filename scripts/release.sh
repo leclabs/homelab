@@ -15,7 +15,7 @@
 # versioned nothing a no-op rather than a failed publish. The probe's failure
 # for any other reason falls through to the publish, which then errors loudly.
 #
-# `changeset tag` runs last, and only after every upload succeeded, so the
+# `changeset git-tag` runs last, and only after every upload succeeded, so the
 # tags never claim a release that did not land.
 set -eu
 
@@ -86,5 +86,5 @@ if [ -n "$failed" ]; then
 fi
 
 if [ "$published" -gt 0 ] && [ -z "$dry" ]; then
-	pnpm exec changeset tag
+	pnpm exec changeset git-tag
 fi
