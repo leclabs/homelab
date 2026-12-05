@@ -63,7 +63,7 @@ cat <<EOF
 
 fleet is installed. Next:
   fleet apply                  the user layer (no root)
-  sudo fleet apply --machine   the machine layer (packages, system files)
+  fleet apply --machine        the machine layer (packages, system files); it asks sudo
 If your shell does not find fleet yet, add mise's shims to its PATH:
   export PATH="\$HOME/.local/share/mise/shims:\$HOME/.local/bin:\$PATH"
 EOF

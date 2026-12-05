@@ -246,14 +246,18 @@ describe('the assets', () => {
       readFileSync(join(layersDir, 'linux.toml'), 'utf8'),
     ) as Doc;
     const service = linux.bootstrap.linux.systemd.units['fleet-update'];
-    expect(service.exec_start).toContain('fleet update && fleet apply');
+    expect(service.exec_start).toContain(
+      'fleet update && fleet apply --upgrade',
+    );
     const timer = linux.bootstrap.linux.systemd.units['fleet-update-daily'];
     expect(timer).toMatchObject({ on_calendar: 'daily', unit: 'fleet-update' });
     const macos = parse(
       readFileSync(join(layersDir, 'macos.toml'), 'utf8'),
     ) as Doc;
     const agent = macos.bootstrap.macos.launchd.agents['fleet-update'];
-    expect(agent.args.join(' ')).toContain('fleet update && fleet apply');
+    expect(agent.args.join(' ')).toContain(
+      'fleet update && fleet apply --upgrade',
+    );
     expect(agent.start_calendar_interval).toBeDefined();
   });
 

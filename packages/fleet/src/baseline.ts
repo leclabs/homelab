@@ -2,12 +2,15 @@ import {
   chownSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stringify } from 'smol-toml';
@@ -154,9 +157,9 @@ export function renderBaseline(
   platform: Platform,
   host: Host,
   assetsDir = defaultAssetsDir(),
+  confD = join(miseConfigDir(platform.account.home), 'conf.d'),
 ): Rendered {
   const fragments = buildFragments(platform, host, assetsDir);
-  const confD = join(miseConfigDir(platform.account.home), 'conf.d');
   mkdirOwned(confD, platform);
   const rendered: Rendered = {
     layers: selectLayers(platform, host),
@@ -176,4 +179,49 @@ export function renderBaseline(
     syncFragment(join(confD, name), files, platform, rendered, confD);
   }
   return rendered;
+}
+
+export interface Preview {
+  /** A mise config directory holding what a real run would hold. */
+  configDir: string;
+  rendered: Rendered;
+  cleanup(): void;
+}
+
+/**
+ * Renders the baseline into a temporary mise config directory instead of the
+ * account's, so a dry run writes nothing there. The directory links to the
+ * account's other config (config.toml, miserc, its own conf.d fragments), so
+ * mise plans against the config it would really read; a relative path in a
+ * linked file resolves from the temporary directory.
+ */
+export function renderPreview(
+  platform: Platform,
+  host: Host,
+  assetsDir = defaultAssetsDir(),
+): Preview {
+  const real = miseConfigDir(platform.account.home);
+  const configDir = mkdtempSync(join(tmpdir(), 'fleet-preview-'));
+  const link = (from: string, to: string) => symlinkSync(from, to);
+  if (existsSync(real)) {
+    for (const entry of readdirSync(real)) {
+      if (entry !== 'conf.d') link(join(real, entry), join(configDir, entry));
+    }
+  }
+  const confD = join(configDir, 'conf.d');
+  mkdirSync(confD);
+  const realConfD = join(real, 'conf.d');
+  if (existsSync(realConfD)) {
+    for (const entry of readdirSync(realConfD)) {
+      if (!entry.startsWith(FRAGMENT_PREFIX)) {
+        link(join(realConfD, entry), join(confD, entry));
+      }
+    }
+  }
+  const rendered = renderBaseline(platform, host, assetsDir, confD);
+  return {
+    configDir,
+    rendered,
+    cleanup: () => rmSync(configDir, { recursive: true, force: true }),
+  };
 }

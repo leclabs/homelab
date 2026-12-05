@@ -90,6 +90,7 @@ export function testContext(
     warn: (message) => warnings.push(message),
     detectNvidia: () => false,
     hasCommand: () => true,
+    self: { node: '/opt/node/bin/node', script: '/opt/fleet/dist/fleet.js' },
     ...rest,
     calls,
     logs,

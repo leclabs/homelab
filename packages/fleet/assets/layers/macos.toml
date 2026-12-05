@@ -58,12 +58,12 @@ content = '''
 /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
 '''
 
-# The self-update agent: daily at 04:00, `fleet update && fleet apply` as the
-# user. A LaunchAgent gets launchd's environment, so PATH names the shims that
+# The self-update agent: daily at 04:00, `fleet update && fleet apply --upgrade`
+# as the user. A LaunchAgent gets launchd's environment, so PATH names the shims that
 # resolve fleet.
 [bootstrap.macos.launchd.agents.fleet-update]
 program = "/bin/sh"
-args = ["-c", "fleet update && fleet apply"]
+args = ["-c", "fleet update && fleet apply --upgrade"]
 start_calendar_interval = [{ hour = 4, minute = 0 }]
 process_type = "Background"
 environment = { PATH = "{{ env.HOME }}/.local/share/mise/shims:{{ env.HOME }}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" }

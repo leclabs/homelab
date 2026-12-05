@@ -57,10 +57,14 @@ export function buildProgram(
   program
     .command('apply')
     .description(
-      'apply the user layer; with --machine, the machine layer (run under sudo)',
+      'apply the user layer; with --machine, the machine layer (asks sudo)',
     )
     .option('--machine', 'apply the parts that need root')
-    .option('--dry-run', 'show what would change')
+    .option('--dry-run', 'show what would change; writes nothing')
+    .option(
+      '--upgrade',
+      'also upgrade installed tools, or with --machine, packages',
+    )
     .action(async (options) => {
       exit(await apply(await context(), options));
     });

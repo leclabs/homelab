@@ -16,7 +16,8 @@ export type Scope = 'user' | 'machine';
  * final hook. The user scope holds what lives in one account's home: package
  * manager plugins, repositories, dotfiles, shell activation, macOS preferences,
  * LaunchAgents, systemd user units, tools, settings and the bootstrap task.
- * `compose` is in neither: the baseline declares no Compose project.
+ * `compose` and `ssh` are in neither, on purpose: the baseline declares no
+ * Compose project, and no ssh trust (it holds no inventory and no hub).
  */
 export const USER_PARTS = [
   'plugins',
@@ -42,18 +43,57 @@ export const MACHINE_PARTS = [
   'final-hook',
 ] as const;
 
+/** Parts the baseline leaves out of both scopes. */
+export const LEFT_OUT_PARTS = ['compose', 'ssh'] as const;
+
+/**
+ * Every part `mise bootstrap --only` accepts (`mise bootstrap --only x` lists
+ * them, as of mise 2026.12). A part mise adds later is in none of the three
+ * lists until someone places it.
+ */
+export const BOOTSTRAP_PARTS = [
+  'plugins',
+  'packages',
+  'accounts',
+  'files',
+  'ssh',
+  'services',
+  'firewall',
+  'compose',
+  'repos',
+  'dotfiles',
+  'mise-shell-activate',
+  'macos-defaults',
+  'settings',
+  'macos-launchd-agents',
+  'macos-launchd-daemons',
+  'linux-systemd-units',
+  'user',
+  'tools',
+  'task',
+  'final-hook',
+] as const;
+
 /** The package managers a machine run uses; the user run's own managers (flatpak-user) stay out of root's hands. */
 const MACHINE_MANAGERS = {
   linux: ['apt', 'snap'],
   macos: ['brew', 'brew-cask'],
 } as const;
 
+/**
+ * The arguments of `mise bootstrap` for a scope. The user run takes over the
+ * paths the baseline links (`--force-dotfiles`; fleet saves what it replaces
+ * first). `upgrade` also upgrades what the run installed: tools in the user
+ * run, packages in the machine run.
+ */
 export function bootstrapArgs(
   scope: Scope,
-  options: { dryRun?: boolean } = {},
+  options: { dryRun?: boolean; upgrade?: boolean } = {},
 ): string[] {
   const parts = scope === 'user' ? USER_PARTS : MACHINE_PARTS;
   const args = ['bootstrap', '--yes', '--only', parts.join(',')];
+  if (scope === 'user') args.push('--force-dotfiles');
+  if (options.upgrade) args.push('--upgrade');
   if (options.dryRun) args.push('--dry-run');
   return args;
 }
@@ -68,6 +108,7 @@ export function miseEnv(
   scope: Scope,
   platform: Platform,
   base: NodeJS.ProcessEnv,
+  configDir = miseConfigDir(platform.account.home),
 ): NodeJS.ProcessEnv {
   const { home } = platform.account;
   // A task that starts under a shell without the fleet's ~/.zshenv would find
@@ -76,7 +117,7 @@ export function miseEnv(
     platform.os === 'macos' ? ['/opt/homebrew/bin', '/opt/homebrew/sbin'] : [];
   const env: NodeJS.ProcessEnv = {
     ...base,
-    MISE_CONFIG_DIR: miseConfigDir(home),
+    MISE_CONFIG_DIR: configDir,
     PATH: [join(home, '.local', 'bin'), ...homebrew, base.PATH]
       .filter(Boolean)
       .join(delimiter),

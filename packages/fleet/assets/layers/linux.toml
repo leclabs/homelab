@@ -55,22 +55,28 @@ mise bootstrap packages apply --manager flatpak-user --yes
 
 # Ubuntu ships these two commands under other names. They link once the machine
 # run has installed bat and fd, and a user run before that leaves them for the
-# next one.
+# next one. A real file at either name is the user's and stays.
 [bootstrap.hooks.post-dotfiles]
 description = "Link bat and fd under their upstream names"
 run = '''
 mkdir -p "$HOME/.local/bin"
-[ ! -x /usr/bin/batcat ] || ln -sfn /usr/bin/batcat "$HOME/.local/bin/bat"
-[ ! -x /usr/bin/fdfind ] || ln -sfn /usr/bin/fdfind "$HOME/.local/bin/fd"
+link() {
+  [ -x "$1" ] || return 0
+  if [ -e "$2" ] && [ ! -L "$2" ]; then return 0; fi
+  ln -sfn "$1" "$2"
+}
+link /usr/bin/batcat "$HOME/.local/bin/bat"
+link /usr/bin/fdfind "$HOME/.local/bin/fd"
 '''
 
-# The self-update timer: daily, `fleet update && fleet apply` as the user. A unit
+# The self-update timer: daily, `fleet update && fleet apply --upgrade` as the
+# user, so "current" means upgraded. A unit
 # gets neither the shell's PATH nor mise's activation, so PATH names the shims
 # that resolve fleet.
 [bootstrap.linux.systemd.units.fleet-update]
-description = "Update fleet and apply the user baseline"
+description = "Update fleet, then apply and upgrade the user baseline"
 type = "oneshot"
-exec_start = "/bin/sh -c 'fleet update && fleet apply'"
+exec_start = "/bin/sh -c 'fleet update && fleet apply --upgrade'"
 environment = { PATH = "%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin" }
 start = false
 wanted_by = []

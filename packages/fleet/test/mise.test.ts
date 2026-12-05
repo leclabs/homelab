@@ -1,7 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FleetError } from '../src/exec';
 import {
+  BOOTSTRAP_PARTS,
+  LEFT_OUT_PARTS,
   MACHINE_PARTS,
   USER_PARTS,
   bootstrapArgs,
@@ -14,6 +17,45 @@ describe('the user/machine split', () => {
   it('gives no part to both scopes', () => {
     const user = new Set<string>(USER_PARTS);
     expect(MACHINE_PARTS.filter((part) => user.has(part))).toEqual([]);
+  });
+
+  it('places every bootstrap part exactly once: user, machine or deliberately left out', () => {
+    const placed = [...USER_PARTS, ...MACHINE_PARTS, ...LEFT_OUT_PARTS];
+    expect(new Set(placed).size).toBe(placed.length);
+    expect([...placed].sort()).toEqual([...BOOTSTRAP_PARTS].sort());
+  });
+
+  it('leaves out compose and ssh, which the baseline declares none of', () => {
+    expect([...LEFT_OUT_PARTS].sort()).toEqual(['compose', 'ssh']);
+  });
+
+  // The constant pins mise's parts; this holds it to the mise on the machine
+  // that runs the tests, where there is one.
+  const live = (() => {
+    try {
+      execFileSync('mise', ['--version'], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  it.skipIf(!live)('lists the parts the installed mise accepts', () => {
+    let output = '';
+    try {
+      execFileSync('mise', ['bootstrap', '--only', 'no-such-part'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      output = String((error as { stderr?: string }).stderr);
+    }
+    const listed = /possible values: ([^\]]+)\]/.exec(output)?.[1];
+    // An older mise names fewer parts, a newer one more: only a part fleet
+    // names that mise rejects is a failure here.
+    if (listed) {
+      const accepted = new Set(listed.split(', '));
+      expect(BOOTSTRAP_PARTS.filter((part) => !accepted.has(part))).toEqual([]);
+    }
   });
 
   it('keeps what needs root in the machine scope', () => {
@@ -50,6 +92,7 @@ describe('the user/machine split', () => {
       '--yes',
       '--only',
       USER_PARTS.join(','),
+      '--force-dotfiles',
     ]);
     expect(bootstrapArgs('machine')).toEqual([
       'bootstrap',
@@ -57,6 +100,18 @@ describe('the user/machine split', () => {
       '--only',
       MACHINE_PARTS.join(','),
     ]);
+  });
+
+  it('upgrades only when asked, in either scope', () => {
+    expect(bootstrapArgs('user')).not.toContain('--upgrade');
+    expect(bootstrapArgs('machine')).not.toContain('--upgrade');
+    expect(bootstrapArgs('user', { upgrade: true })).toContain('--upgrade');
+    expect(bootstrapArgs('machine', { upgrade: true })).toContain('--upgrade');
+  });
+
+  it('takes over the baseline paths in the user run alone', () => {
+    expect(bootstrapArgs('user')).toContain('--force-dotfiles');
+    expect(bootstrapArgs('machine')).not.toContain('--force-dotfiles');
   });
 
   it('passes --dry-run through', () => {

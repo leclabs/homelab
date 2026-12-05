@@ -1,4 +1,10 @@
-import { constants, accessSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  constants,
+  accessSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+} from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { type Exec, nodeExec } from './exec';
@@ -24,6 +30,8 @@ export interface Context {
   detectNvidia(): boolean;
   /** Whether a program is on the PATH a run uses. */
   hasCommand(command: string): boolean;
+  /** The node and the script this process runs, so fleet can run itself again under sudo. */
+  self: { node: string; script: string };
 }
 
 /** An NVIDIA display controller on the PCI bus (vendor 0x10de, class 0x03xxxx). */
@@ -79,5 +87,9 @@ export async function systemContext(): Promise<Context> {
     prompter: process.stdin.isTTY ? terminalPrompter() : undefined,
     detectNvidia: () => pciHasNvidia(),
     hasCommand: (command) => onPath(command, miseEnv('user', platform, env)),
+    self: {
+      node: process.execPath,
+      script: realpathSync(process.argv[1] ?? ''),
+    },
   };
 }
