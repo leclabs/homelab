@@ -14,13 +14,24 @@ sops = "3.13.3"
 # absent and changes into the stack.
 
 [tasks.up]
-description = "Deploy the checkout as it is, never pulling (pull first, or check out an earlier commit to roll back): create the edge network, decrypt the stack's secrets into the process, docker compose up -d --build"
+description = "Deploy the checkout as it is, never pulling (pull first, or check out an earlier commit to roll back): create the edge network on 10.203.0.0/24, decrypt the stack's secrets into the process, docker compose up -d --build"
 usage = 'arg "<stack>" help="the stack, a folder under stacks/"'
 run = '''
 set -eu
 stack="${usage_stack}"
 . scripts/stack.sh
-docker network inspect edge >/dev/null 2>&1 || docker network create edge
+edge_subnet=10.203.0.0/24
+if actual="$(docker network inspect edge --format '{% raw %}{{range .IPAM.Config}}{{.Subnet}} {{end}}{% endraw %}' 2>/dev/null)"; then
+  case " $actual" in
+    *" $edge_subnet "*) ;;
+    *)
+      echo "error: network edge has subnet ${actual% }, expected $edge_subnet; take its stacks down and run: docker network rm edge" >&2
+      exit 1
+      ;;
+  esac
+else
+  docker network create --subnet "$edge_subnet" edge
+fi
 if [ -f secrets.sops.env ]; then
   sops exec-env secrets.sops.env 'docker compose up -d --build'
 else
