@@ -32,10 +32,16 @@ into the process environment.
   (mode 600) prints its public key; add that key to `.sops.yaml` under a
   comment naming the host, then `sops updatekeys stacks/<stack>/secrets.sops.env`
   for each secrets file and commit.
-- A private key leaks: revoke and re-issue every secret that key could open,
-  then remove its public key from `.sops.yaml` and run `sops updatekeys` on
-  each file. History stays published, so the old ciphertext is only safe once
-  its secrets are dead.
+- A private key leaks, in this order:
+  1. Remove its public key from `.sops.yaml`.
+  2. On each secrets file run `sops updatekeys <file>`, then `sops rotate -i <file>`.
+     `updatekeys` keeps the data key, so the leaked key's stanza in published
+     history still opens it; `rotate` makes a new data key, so values written
+     afterwards are out of its reach.
+  3. Revoke every secret the key could open at its source, and write the
+     re-issued values with `sops edit <file>`.
+  4. Commit. History stays published, so the old ciphertext is safe only
+     because step 3 killed its secrets.
 - Guards: the pre-commit hook rejects a staged `*.sops.*` file without SOPS
   metadata and runs gitleaks on the staged changes; CI runs gitleaks over the
   full history.
