@@ -7,7 +7,7 @@ idiomatic_version_file_enable_tools = ["node", "pnpm"]
 # absent and changes into the stack.
 
 [tasks.up]
-description = "Bring a stack up: create the edge network, decrypt its secrets into the process, docker compose up -d --build"
+description = "Deploy the checkout as it is, never pulling (pull first, or check out an earlier commit to roll back): create the edge network, decrypt the stack's secrets into the process, docker compose up -d --build"
 usage = 'arg "<stack>" help="the stack, a folder under stacks/"'
 run = '''
 set -eu
