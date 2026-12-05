@@ -20,6 +20,8 @@ x-authentik: &authentik
     AUTHENTIK_POSTGRESQL__USER: authentik
     AUTHENTIK_POSTGRESQL__PASSWORD:
     AUTHENTIK_SECRET_KEY:
+    # Renovate tracks the version (design/decisions/0005).
+    AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
   volumes:
     - /srv/auth/media:/data/media
   healthcheck:
