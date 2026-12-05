@@ -232,6 +232,20 @@ describe('the assets', () => {
     expect(existsSync(join(defaultAssetsDir(), 'dotfiles', 'ssh'))).toBe(false);
   });
 
+  it('declares every whole-file dotfile entry as a symlink, the one kind fleet owns', () => {
+    const wholeFile: string[] = [];
+    for (const file of readdirSync(layersDir)) {
+      const layer = parse(readFileSync(join(layersDir, file), 'utf8')) as Doc;
+      for (const [target, entry] of Object.entries(layer.dotfiles ?? {})) {
+        const e = entry as Doc;
+        if (e.block || e.line || e.merge || e.template) continue;
+        wholeFile.push(`${file}: ${target}`);
+        expect(e.mode, `${file}: ${target}`).toBe('symlink');
+      }
+    }
+    expect(wholeFile.length).toBeGreaterThanOrEqual(6);
+  });
+
   it('seeds no setting of an operator: no Claude Code or omp config', () => {
     const base = readFileSync(join(layersDir, 'base.toml'), 'utf8');
     expect(base).not.toMatch(/~\/\.(claude|omp)\//);

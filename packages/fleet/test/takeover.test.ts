@@ -1,15 +1,19 @@
 import {
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readlinkSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { renderBaseline } from '../src/baseline';
+import { defaultAssetsDir, renderBaseline } from '../src/baseline';
 import { ownedPaths, saveReplaced } from '../src/takeover';
 import { platformAt, tempHome } from './helpers';
 
@@ -73,6 +77,25 @@ describe('the paths fleet owns', () => {
       expect(readme, target).toContain(`~/${target.slice(home.length + 1)}`);
     }
     expect(readme).toContain('~/.gitconfig');
+  });
+
+  it('are only links: an entry of any other mode owns nothing', () => {
+    const assets = mkdtempSync(join(tmpdir(), 'fleet-assets-'));
+    try {
+      cpSync(defaultAssetsDir(), assets, { recursive: true });
+      const base = join(assets, 'layers', 'base.toml');
+      const text = readFileSync(base, 'utf8');
+      const changed = text
+        .replaceAll('mode = "symlink" }', 'mode = "copy" }')
+        .concat(
+          '\n"~/.config/a" = { source = "dotfiles/git/config" }\n"~/.config/b" = { source = "dotfiles/git/config", mode = "symlink-each" }\n',
+        );
+      expect(changed).not.toBe(text);
+      writeFileSync(base, changed);
+      expect(ownedPaths(platformAt(tempHome()), {}, assets)).toEqual([]);
+    } finally {
+      rmSync(assets, { recursive: true, force: true });
+    }
   });
 
   it('are the same on every OS and layer set', () => {

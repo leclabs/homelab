@@ -18,24 +18,22 @@ export interface Saved {
 
 type Entry = Record<string, unknown>;
 
-/** A whole-file entry: one that makes the target a link to, or copy of, its source. */
-function isWholeFile(entry: unknown): entry is Entry & { source: string } {
+/**
+ * A whole-file entry fleet owns: a link to its source (`mode = "symlink"`, the
+ * one whole-file kind the baseline uses). A copy is a file mise rewrites on
+ * every apply, and one that fleet saved each run would grow the backups daily,
+ * so any other mode owns nothing.
+ */
+function isOwnedLink(entry: unknown): entry is Entry & { source: string } {
   if (typeof entry !== 'object' || entry === null) return false;
   const e = entry as Entry;
-  if (typeof e.source !== 'string') return false;
-  if (e.merge || e.block || e.line || e.template) return false;
-  return (
-    e.mode === undefined ||
-    e.mode === 'symlink' ||
-    e.mode === 'copy' ||
-    e.mode === 'symlink-each'
-  );
+  return typeof e.source === 'string' && e.mode === 'symlink';
 }
 
 /**
  * The paths the host's layers link or copy into place, with the fleet file each
  * comes from: the paths fleet owns. Block, line and merge entries edit a file
- * the user may also write, so they own nothing.
+ * the user may also write, and other modes are not links, so they own nothing.
  */
 export function ownedPaths(
   platform: Platform,
@@ -52,7 +50,7 @@ export function ownedPaths(
     const dotfiles = parse(config.toString()).dotfiles;
     if (typeof dotfiles !== 'object' || dotfiles === null) continue;
     for (const [key, entry] of Object.entries(dotfiles)) {
-      if (!key.startsWith('~/') || !isWholeFile(entry)) continue;
+      if (!key.startsWith('~/') || !isOwnedLink(entry)) continue;
       owned.push({
         target: join(home, key.slice(2)),
         source: join(confD, name, entry.source),
