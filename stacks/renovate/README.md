@@ -86,6 +86,7 @@ journalctl --user -u homelab-renovate.service
 ## Why the root filesystem is writable
 
 Renovate installs the tools a lockfile update needs (node, pnpm) under
-`/opt/containerbase` at run time, and the image grants write access there to
-its own user alone. The container is removed at the end of the run, so nothing
-persists, and it holds no capability and no Docker socket.
+`/opt/containerbase` at run time. The image makes that directory writable to
+group root (gid 0), and its user, uid 12021, belongs to that group. The
+container is removed at the end of the run, so nothing persists, and it holds
+no capability and no Docker socket.

@@ -12,7 +12,8 @@ services:
     restart: "no"
     # Writable root filesystem, discarded with the container: Renovate installs
     # the tools a lockfile update needs (node, pnpm) under /opt/containerbase,
-    # which the image makes group-writable for its own user and no one else.
+    # which the image makes writable to group root (gid 0), and its user, uid
+    # 12021, belongs to that group.
     security_opt:
       - no-new-privileges:true
     cap_drop:
