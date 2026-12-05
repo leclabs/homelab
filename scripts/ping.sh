@@ -16,8 +16,11 @@ trap 'rm -rf "$dir"' EXIT
 
 timestamp=$(date +%s)
 printf 'uptime-ping\n%s\n%s' "$job" "$timestamp" >"$dir/message"
-printf '%s' "$UPTIME_PING_KEY" | base64 -d >"$dir/key.der"
-signature=$(openssl pkeyutl -sign -rawin -keyform DER -inkey "$dir/key.der" -in "$dir/message" | base64 | tr -d '\n')
+# The private key goes from the environment to openssl through pipes and never
+# touches disk; only the message, which is not secret, is a file.
+signature=$(printf '%s' "$UPTIME_PING_KEY" | base64 -d |
+  openssl pkeyutl -sign -rawin -keyform DER -inkey /dev/stdin -in "$dir/message" |
+  base64 | tr -d '\n')
 
 [ -n "$signature" ] || { echo "error: signing failed" >&2; exit 1; }
 
