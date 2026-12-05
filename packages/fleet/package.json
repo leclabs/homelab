@@ -1,6 +1,6 @@
 {
   "name": "@leclabs/fleet",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Applies one opinionated baseline to the host it runs on, with mise bootstrap as its engine.",
   "license": "MIT",
   "engines": {

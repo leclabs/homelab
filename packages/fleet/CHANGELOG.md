@@ -1,5 +1,12 @@
 # @leclabs/fleet
 
+## 0.1.2
+
+### Patch Changes
+
+- 334e30b: `fleet apply` takes over a host whose owned paths are links to files that no longer exist: it saves each such link as a link, where it crashed with ENOENT before. `install.sh` writes the fleet entry to `~/.config/mise/config.toml` always, so it no longer lands in the user's `config.local.toml`.
+- 4e0936b: `fleet apply --machine` creates the groups the rendered config declares and the host lacks, with `groupadd`, before it runs mise, and a dry run reports them. mise 2026.12 fails `bootstrap` with `ENOENT` on a missing declared group where `/etc/nsswitch.conf` lists `sss` for `group`, as on an Ubuntu desktop managed with sssd.
+
 ## 0.1.1
 
 ### Patch Changes
