@@ -9,7 +9,7 @@ flowchart LR
   cfd --> auth[auth: authentik<br/>oidc.leclabs.ai]
   cfd --> app[app stacks]
   app -. OIDC .-> auth
-  backup[backup: restic] --> r2[(R2 homelab-backups)]
+  backup[backup: restic] --> r2[(R2 homelab-backup)]
   uptime[Worker uptime] --> cf
 ```
 

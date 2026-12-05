@@ -3,7 +3,7 @@
 Decided 2026-12-04.
 
 - `stacks/backup`: restic, a one-shot container, repository in the R2 bucket
-  `homelab-backups`, encrypted on the host before upload.
+  `homelab-backup`, encrypted on the host before upload.
 - `mise run backup`: `pg_dump -Fc` of each PostgreSQL into
   `/srv/backup/dumps/`, then a restic backup of `/srv` without the live
   `*/postgres` directories; retention 7 daily, 4 weekly, 12 monthly; `restic
