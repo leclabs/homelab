@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up /srv to Cloudflare R2 nightly
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=30min
+Persistent=yes
+Unit=homelab-backup.service
+
+[Install]
+WantedBy=timers.target
