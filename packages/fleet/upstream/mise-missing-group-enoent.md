@@ -1,6 +1,6 @@
 # Upstream report: mise-missing-group-enoent
 
-Target: https://github.com/jdx/mise/issues (filed by the tech lead).
+Filed as https://github.com/jdx/mise/issues/16513 on 2026-12-05. When mise fixes it, fleet drops the group workaround in `src/groups.ts`.
 
 ## Title
 
@@ -16,7 +16,7 @@ mise 2026.12.1 linux-x64 (2026-12-02), and 2026.12.2 linux-x64 (2026-12-03). Ubu
 group:          files systemd sss
 ```
 
-On the host where it was met (an Ubuntu 26.04 desktop, managed with sssd) the line holds `systemd` and `sss`. In a container, `libnss-sss` with no sssd running is enough; `files systemd` alone does not reproduce it, and neither does `files`.
+On the host where it was met (an Ubuntu 26.04 desktop) the line holds `systemd` and `sss`. In a container, `libnss-sss` with no sssd running is enough; `files systemd` alone does not reproduce it, and neither does `files`.
 
 ## Minimal config
 
