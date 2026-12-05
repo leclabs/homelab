@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { saveHost } from '../src/host';
@@ -17,6 +17,22 @@ async function run(home: string, ...argv: string[]) {
 }
 
 describe('the fleet command', () => {
+  it('--version prints the package version', async () => {
+    const home = tempHome();
+    const out: string[] = [];
+    const program = buildProgram(
+      async () => testContext(home),
+      () => {},
+    ).configureOutput({ writeOut: (text) => out.push(text) });
+    await expect(
+      program.parseAsync(['node', 'fleet', '--version']),
+    ).rejects.toMatchObject({ code: 'commander.version' });
+    expect(out.join().trim()).toBe(
+      JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf8'))
+        .version,
+    );
+  });
+
   it('verify exits 1 and prints a JSON report naming what does not match', async () => {
     const home = tempHome();
     const bin = join(home, 'bin');
