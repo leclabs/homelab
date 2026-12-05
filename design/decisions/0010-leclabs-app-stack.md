@@ -9,13 +9,42 @@ generalized from; the LEX project "Scaffold new projects" builds the scaffold.
 | Layer        | Choice                                                                                                                                                           |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Workspace    | pnpm, `apps/*` and `packages/*`                                                                                                                                  |
-| UI           | React, Vite, a shadcn package (Radix, Tailwind)                                                                                                                  |
+| UI           | React, Vite, a `ui` package of shadcn components (Radix, Tailwind) with shadcnblocks as a second registry, the account key from the developer's environment      |
 | Routing      | React Router framework mode, `ssr: false` with a `prerender` list: public routes are static HTML that hydrates, the rest is client-side, the output fully static |
 | Desktop, iOS | Tauri 2 over the same build output; iOS delivered to lex's own devices                                                                                           |
 | Web          | Cloudflare Workers with static assets, SPA fallback                                                                                                              |
 | Data         | TanStack DB collections over PowerSync's local SQLite, synced with a self-hosted PowerSync Service and the app's PostgreSQL                                      |
 | Sign-in      | authentik over OIDC (0003); PowerSync and the api verify authentik's JWTs                                                                                        |
-| Agents       | an MCP server per app over the same domain functions, authorized by authentik                                                                                    |
+| Agents       | AI-native: MCP, ACP and A2UI, with the user's own model keys (below)                                                                                             |
+
+## App shell
+
+Every app opens into one desktop application shell, whatever its target, in
+the family of VS Code, Linear, Slack and Discord, generalized from
+shotforge-studio's `apps/studio/src/shell`:
+
+- Activity bar, primary sidebar, main view in resizable panes, a secondary
+  panel (the agent panel by default), toolbar and menu bar, status bar.
+- Every action is a command: in the command palette (`cmdk`), bindable to a
+  shortcut, callable by an agent.
+- Panel sizes, open panes and selection persist locally and restore on launch;
+  nothing waits on the network to draw.
+- The shell is responsive: on iOS the panels collapse to stacked navigation and
+  sheets, the same commands behind them.
+- Each view and surface has an SVG rendering generated from the UX rules and
+  placeholder data, kept beside its component.
+
+## AI-native
+
+- MCP: each app is an MCP server; its tools are its commands, over the same
+  domain functions.
+- ACP: the agent panel hosts any agent that speaks the Agent Client Protocol
+  (Claude Code, Codex, Gemini CLI and others) against the app's MCP tools.
+- A2UI: an agent renders interface through A2UI messages, drawn with the
+  app's own shadcn components.
+- BYOK: the user's own model keys, kept in the OS keychain on desktop and iOS
+  (Tauri), in the browser's local storage on the web; never sent to leclabs'
+  servers.
 
 ## Data layer
 
@@ -40,7 +69,9 @@ generalized from; the LEX project "Scaffold new projects" builds the scaffold.
   has changed since is left as it is.
 - Collaborative text editing is out of scope.
 
-Why: every app feels like a local-first application, never a website; one
+Why: every app feels like a local-first desktop application, never a website,
+and carries its rich capabilities in one set of panels, toolbars and commands
+that agents use as readily as people; one
 scaffold beats retrofitting a stack per project, and a data layer chosen at the
 start costs nothing next to retrofitting one. TanStack DB gives Linear's way of
 working (normalized records, live queries with joins, optimistic transactions)
@@ -59,4 +90,7 @@ Sources: [TanStack DB PowerSync collection](https://tanstack.com/db/latest/docs/
 [PowerSync Service](https://github.com/powersync-ja/powersync-service),
 [Zero offline](https://zero.rocicorp.dev/docs/offline),
 [React Router pre-rendering](https://reactrouter.com/how-to/pre-rendering),
-[Tauri 2](https://v2.tauri.app/).
+[Tauri 2](https://v2.tauri.app/),
+[Agent Client Protocol](https://agentclientprotocol.com/),
+[A2UI](https://a2ui.org/),
+[shadcnblocks](https://www.shadcnblocks.com/docs).
