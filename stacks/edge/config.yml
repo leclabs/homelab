@@ -2,7 +2,7 @@
 # TUNNEL_CRED_CONTENTS, so no credentials-file is named here.
 
 # Placeholder: the ID of tunnel `ember`, to be filled in once the tunnel exists.
-tunnel: 00000000-0000-0000-0000-000000000000
+tunnel: 23a99772-9dc3-48e4-84d3-6ff42492b461
 
 ingress:
   - hostname: leclabs.ai
