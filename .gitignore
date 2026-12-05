@@ -5,8 +5,17 @@ dist/
 .DS_Store
 *.log
 
+# direnv's shell file carries live credentials by design: per-machine state.
+.envrc
+
+# Packed tarballs, wherever `pnpm pack` lands them.
+*.tgz
+
 # Plaintext secrets and decrypted copies never enter the repository; a stack's
 # secrets are committed only as SOPS ciphertext (design/decisions/0006).
 *.env
-*.dec*
+.env.*
+*.dec
+*.dec.*
+*.decrypted*
 !*.sops.env
