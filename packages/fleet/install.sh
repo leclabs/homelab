@@ -51,17 +51,16 @@ EOF
   chmod +x "$bin/fleet"
   run_fleet() { "$bin/fleet" "$@"; }
 else
-  # mise's npm backend refuses a package whose name was first published under
-  # 30 days ago (`minimumPackageAge`, 43200 minutes) unless the tool entry sets
-  # `allow_low_downloads`. The option is stored in the global config, so
-  # `mise upgrade` (fleet update) keeps it. The 24h `minimum_release_age` is
-  # left as mise has it.
+  # mise's npm backend refuses a package its reputation check flags (few
+  # weekly downloads, a name like a popular package, or a newly registered
+  # name) unless the tool entry sets `allow_low_downloads`. The options are
+  # stored on the tool's entry in the global config, so `mise upgrade` (fleet
+  # update) keeps them. The 24h `minimum_release_age` is left as mise has it.
   #
-  # fleet is a node program: its bin runs `node` from PATH, which mise's npm
-  # backend installs for its own use only. The baseline declares the same node
-  # (`node = "lts"`), so this entry agrees with it.
-  "$mise" use --global node@lts
-  "$mise" use --global "npm:@leclabs/fleet[allow_low_downloads=true]@${FLEET_VERSION:-latest}"
+  # fleet is a node program, and mise's npm backend installs node for its own
+  # use only, so the entry's `node` gives the package its own node. A node the
+  # user declares globally stays as it is.
+  "$mise" use --global "npm:@leclabs/fleet[allow_low_downloads=true,node=lts]@${FLEET_VERSION:-latest}"
   run_fleet() { "$mise" exec -- fleet "$@"; }
 fi
 

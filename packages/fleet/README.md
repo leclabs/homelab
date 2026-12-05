@@ -15,7 +15,7 @@ curl -fsSL https://raw.githubusercontent.com/leclabs/homelab/main/packages/fleet
 ```
 
 `install.sh` installs mise if it is absent (`curl https://mise.run | sh`), then
-`mise use -g npm:@leclabs/fleet[allow_low_downloads=true]`, then runs
+`mise use -g npm:@leclabs/fleet[allow_low_downloads=true,node=lts]`, then runs
 `fleet init`. mise guards npm installs twice, and `install.sh` answers one guard
 and keeps the other: see [Installing from npm](#installing-from-npm). Flags
 after `--` go to `fleet init`:
@@ -41,6 +41,10 @@ mise's npm backend has two guards, and both apply to fleet:
   (`minimum_release_age`). The delay is kept on purpose: a release reaches
   hosts a day later, so a bad release can be pulled first. `FLEET_VERSION=<version>`
   installs a newer one at once.
+
+fleet runs on node, and mise's npm backend installs node for its own use only,
+so the tool entry sets `node=lts`: fleet has its own node, and a node you
+declare globally stays as it is.
 
 Prerequisites on a minimal image: `curl`, `git` and `ca-certificates` for
 `install.sh` and `fleet apply`, and `libatomic1` for the node that mise

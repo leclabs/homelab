@@ -32,8 +32,10 @@ a pinned `FLEET_VERSION` installs a newer one at once.
 
 mise's npm backend also installs node for its own use only: on a host with no
 node, the package's bin failed with `exec: node: not found`. `install.sh`
-therefore declares `node@lts` globally first, which the baseline's own
-`node = "lts"` agrees with.
+therefore sets `node=lts` on the tool entry, `"npm:@leclabs/fleet" = {
+version = "latest", allow_low_downloads = "true", node = "lts" }`, which gives
+fleet its own node and leaves a global `node` the user declared alone; a global
+`node@lts` would have repinned it.
 
 ### Shell hooks live only in managed blocks
 
