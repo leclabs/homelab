@@ -2,6 +2,7 @@ import { constants, accessSync, readFileSync, readdirSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { type Exec, nodeExec } from './exec';
+import { miseEnv } from './mise';
 import { type Platform, resolvePlatform } from './platform';
 
 export interface Prompter {
@@ -21,6 +22,8 @@ export interface Context {
   prompter?: Prompter;
   /** Whether an NVIDIA GPU is present. */
   detectNvidia(): boolean;
+  /** Whether a program is on the PATH a run uses. */
+  hasCommand(command: string): boolean;
 }
 
 /** An NVIDIA display controller on the PCI bus (vendor 0x10de, class 0x03xxxx). */
@@ -34,6 +37,17 @@ export function pciHasNvidia(root = '/sys/bus/pci/devices'): boolean {
   } catch {
     return false;
   }
+}
+
+function onPath(command: string, env: NodeJS.ProcessEnv): boolean {
+  return (env.PATH ?? '').split(delimiter).some((dir) => {
+    try {
+      accessSync(join(dir, command), constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 function terminalPrompter(): Prompter {
@@ -64,5 +78,6 @@ export async function systemContext(): Promise<Context> {
     warn: (message) => console.error(message),
     prompter: process.stdin.isTTY ? terminalPrompter() : undefined,
     detectNvidia: () => pciHasNvidia(),
+    hasCommand: (command) => onPath(command, miseEnv('user', platform, env)),
   };
 }

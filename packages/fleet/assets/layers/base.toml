@@ -1,0 +1,99 @@
+# The base layer: what every host shares, so the toolkit feels the same on each
+# one. The linux and macos layers add what differs by OS; the opt-in layers add
+# what a host chose (nvidia, docker). fleet renders this file as the conf.d
+# fragment fleet-base, whose relative paths resolve inside that folder.
+#
+# Channel rule: an unprefixed package installs through the host's package
+# manager (brew on macOS, apt on Ubuntu) at whatever version it ships. [tools]
+# holds only what a package manager cannot serve the same way everywhere.
+
+[bootstrap.packages]
+bash = "latest"
+bat = "latest"
+btop = "latest"
+dust = { names = { apt = "du-dust" } }
+eza = "latest"
+fd = { names = { apt = "fd-find" } }
+ffmpeg = "latest"
+fzf = "latest"
+gh = "latest"
+git = "latest"
+git-delta = "latest"
+git-lfs = "latest"
+jq = "latest"
+lazygit = "latest"
+neovim = "latest"
+podman = "latest"
+podman-compose = "latest"
+ripgrep = "latest"
+shellcheck = "latest"
+shfmt = "latest"
+starship = "latest"
+tree = "latest"
+zoxide = "latest"
+
+# Language runtimes are system defaults; a project overrides them with its own
+# mise.toml or with the files its ecosystem reads (see [settings] below).
+[tools]
+bun = "latest"
+go = "latest"
+node = "lts"
+pnpm = "latest"
+python = "latest"
+rust = "stable"
+uv = "latest"
+# The registry's yq is mikefarah's; apt's yq is a different program.
+yq = "latest"
+# atuin's history database only migrates forward, so every host runs the same,
+# current atuin; Ubuntu's archive build is too old to open what a newer one wrote.
+atuin = "latest"
+tmux = "latest"
+
+# Read each ecosystem's own version file, so a project pinned with
+# rust-toolchain.toml, .nvmrc, .python-version, go.mod or package.json overrides
+# the defaults above. mise sets RUSTUP_TOOLCHAIN for its rust, which outranks
+# rust-toolchain.toml unless mise reads that file itself.
+[settings]
+idiomatic_version_file_enable_tools = ["bun", "go", "node", "python", "rust"]
+
+[bootstrap.repos]
+"~/.local/share/zsh/plugins/fzf-tab" = { url = "https://github.com/Aloxaf/fzf-tab.git" }
+"~/.local/share/zsh/plugins/zsh-autosuggestions" = { url = "https://github.com/zsh-users/zsh-autosuggestions.git" }
+"~/.local/share/zsh/plugins/zsh-syntax-highlighting" = { url = "https://github.com/zsh-users/zsh-syntax-highlighting.git" }
+
+# A bare name resolves to each OS's own zsh (/bin/zsh on macOS, /usr/bin/zsh on
+# Ubuntu), so a host already on zsh is left as it is.
+[bootstrap.user]
+login_shell = "zsh"
+
+# Login shells get shims, interactive shells full activation, and ~/.zshenv
+# shims too, so `ssh <host> <command>` resolves the same tools.
+[bootstrap.mise_shell_activate]
+zsh = true
+zshenv = "shims"
+
+[dotfiles]
+"~/.zshenv/path" = { block = '''
+typeset -U path
+path=("$HOME/.local/bin" $path)''' }
+"~/.zshrc/leclabs" = { source = "dotfiles/zshrc.zsh", template = "tera" }
+"~/.config/starship.toml" = { source = "dotfiles/starship.toml", mode = "symlink" }
+"~/.config/ghostty/config.ghostty" = { source = "dotfiles/ghostty/config.ghostty", mode = "symlink" }
+"~/.config/ghostty/themes/LexLight" = { source = "dotfiles/ghostty/themes/LexLight", mode = "symlink" }
+"~/.config/ghostty/themes/LexDark" = { source = "dotfiles/ghostty/themes/LexDark", mode = "symlink" }
+"~/.config/atuin/config.toml" = { source = "dotfiles/atuin/config.toml", mode = "symlink" }
+"~/.config/git/config" = { source = "dotfiles/git/config", mode = "symlink" }
+# Applications rewrite these files; the fleet seeds only the keys they lack.
+"~/.claude/settings.json/leclabs" = { source = "dotfiles/claude/settings.json", merge = "missing" }
+"~/.omp/agent/config.yml/leclabs" = { source = "dotfiles/omp/config.yml", merge = "missing" }
+
+# Runs last in every user run; each step is a no-op once done or when the
+# command it needs is not there yet (the machine run installs git-lfs). fleet
+# puts ~/.local/bin on PATH for the run.
+[tasks.bootstrap]
+run = [
+  "command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash",
+  "command -v omp >/dev/null || curl -fsSL https://omp.sh/install | sh",
+  "[ -d ~/.config/nvim ] || { git clone --quiet --depth 1 https://github.com/LazyVim/starter ~/.config/nvim && rm -rf ~/.config/nvim/.git; }",
+  "if command -v git-lfs >/dev/null 2>&1; then git lfs install --skip-repo >/dev/null; fi",
+]

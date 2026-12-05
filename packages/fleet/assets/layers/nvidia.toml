@@ -1,0 +1,49 @@
+# NVIDIA layer, opt-in (`layers = ["nvidia"]` in host.toml), Ubuntu only: the
+# driver Ubuntu recommends for the GPU, with the kernel modules Ubuntu prebuilds
+# and signs for the host's kernel, and NVIDIA's container toolkit. The toolkit's
+# nvidia-cdi-refresh service keeps the CDI spec in /var/run/cdi current, so
+# `podman run --device nvidia.com/gpu=all` works. Everything here is the machine
+# layer's, so the hooks run as root.
+
+# NVIDIA's repository for the container toolkit alone; it carries no driver.
+[bootstrap.apt.sources.nvidia-container-toolkit]
+# NVIDIA's own source line has deb/$(ARCH); mise 2026.12.0 fails to write a
+# source holding $(ARCH) (`install: No such file or directory`), so the
+# architecture is written out: the layer serves amd64 GPU hosts.
+uris = "https://nvidia.github.io/libnvidia-container/stable/deb/amd64"
+suites = "/"
+key = "https://nvidia.github.io/libnvidia-container/gpgkey"
+fingerprint = "C95B 321B 61E8 8C18 09C4 F759 DDCA E044 F796 ECB0"
+
+[bootstrap.packages]
+"apt:ubuntu-drivers-common" = "latest"
+"apt:nvidia-container-toolkit" = "latest"
+
+# The boot menu shows for 5 seconds instead of staying hidden, so a host whose
+# driver fails can be started in recovery mode without timing a keypress.
+[bootstrap.files."/etc/default/grub.d/90-fleet.cfg"]
+owner = "root"
+group = "root"
+mode = "0644"
+content = '''
+GRUB_TIMEOUT_STYLE=menu
+GRUB_TIMEOUT=5
+'''
+
+# Ubuntu chooses the driver, as its installer and Additional Drivers do:
+# `ubuntu-drivers install` installs the NVIDIA branch it recommends for the GPU
+# and that branch's prebuilt modules for the host's kernel. The fleet names no
+# branch, so a newer recommendation installs on the next machine run.
+[bootstrap.hooks.post-packages]
+description = "Install the drivers Ubuntu recommends for this hardware"
+run = '''
+for p in $(ubuntu-drivers list --recommended 2>/dev/null); do
+  dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null | grep -q '^ii' || exec ubuntu-drivers install
+done
+'''
+
+# grub.cfg is readable by root alone, so its age says whether it predates the
+# settings above.
+[bootstrap.hooks.final]
+description = "Regenerate the boot menu when its settings changed"
+run = "[ /boot/grub/grub.cfg -nt /etc/default/grub.d/90-fleet.cfg ] || update-grub"

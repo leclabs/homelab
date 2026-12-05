@@ -62,9 +62,17 @@ describe('the fleet command', () => {
   it('lists the commands the decision names', () => {
     const program = buildProgram(async () => testContext(tempHome()), vi.fn());
     expect(program.commands.map((command) => command.name()).sort()).toEqual([
+      'apply',
       'config',
       'init',
+      'update',
       'verify',
     ]);
+    const apply = program.commands.find(
+      (command) => command.name() === 'apply',
+    );
+    expect(apply?.options.map((option) => option.long)).toEqual(
+      expect.arrayContaining(['--machine', '--dry-run']),
+    );
   });
 });

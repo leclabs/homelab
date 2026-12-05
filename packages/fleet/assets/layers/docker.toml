@@ -1,0 +1,47 @@
+# Docker layer, opt-in (`layers = ["docker"]` in host.toml), Linux only: Docker
+# Engine, the CLI, containerd and the buildx and Compose plugins from Docker's
+# apt repository, and the `local` log driver. host.toml's user joins the `docker`
+# group through the generated fleet-host fragment. Everything here is the machine
+# layer's.
+
+[bootstrap.apt.sources.docker]
+uris = "https://download.docker.com/linux/ubuntu"
+components = "stable"
+key = "https://download.docker.com/linux/ubuntu/gpg"
+fingerprint = "9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88"
+
+[bootstrap.packages]
+"apt:docker-ce" = "latest"
+"apt:docker-ce-cli" = "latest"
+"apt:containerd.io" = "latest"
+"apt:docker-buildx-plugin" = "latest"
+"apt:docker-compose-plugin" = "latest"
+
+# The package creates this group too; declaring it lets the accounts step add the
+# user to it before the package is installed.
+[bootstrap.groups.docker]
+system = true
+
+# The daemon reads daemon.json at start, so the file lands before the package
+# starts it, and a running daemon restarts when the file changes.
+[bootstrap.directories."/etc/docker"]
+owner = "root"
+group = "root"
+mode = "0755"
+phase = "pre-packages"
+
+[bootstrap.files."/etc/docker/daemon.json"]
+owner = "root"
+group = "root"
+mode = "0644"
+phase = "pre-packages"
+notify = ["docker"]
+content = '''
+{
+  "log-driver": "local"
+}
+'''
+
+[bootstrap.services.docker]
+state = "running"
+enabled = true

@@ -1,0 +1,13 @@
+# Git reads this file and then ~/.gitconfig, which stays free for what tools
+# write there (gh's credential helper, git-lfs filters) and for the host's own
+# identity (user.name, user.email), which the baseline does not set.
+[init]
+	defaultBranch = main
+[push]
+	autoSetupRemote = true
+[core]
+	pager = delta
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	navigate = true

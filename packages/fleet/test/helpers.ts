@@ -89,6 +89,7 @@ export function testContext(
     log: (message) => logs.push(message),
     warn: (message) => warnings.push(message),
     detectNvidia: () => false,
+    hasCommand: () => true,
     ...rest,
     calls,
     logs,

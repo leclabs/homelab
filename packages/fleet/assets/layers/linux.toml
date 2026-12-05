@@ -1,0 +1,89 @@
+# Linux layer (Ubuntu): the apps and system packages that apt, snap and flatpak
+# provide here, the vendor repositories they come from, and the daily timer that
+# keeps the host current. apt and snap packages are the machine layer's;
+# flatpak apps, the timer and the dotfiles below are the user layer's.
+
+[bootstrap.apt.sources.github-cli]
+uris = "https://cli.github.com/packages"
+suites = "stable"
+key = "https://cli.github.com/packages/githubcli-archive-keyring.gpg"
+fingerprint = "7F38 BBB5 9D06 4DBC B3D8 4D72 5612 B364 6231 3325"
+
+[bootstrap.apt.sources.vscode]
+uris = "https://packages.microsoft.com/repos/code"
+suites = "stable"
+key = "https://packages.microsoft.com/keys/microsoft.asc"
+fingerprint = "BC52 8686 B50D 79E3 39D3 721C EB3E 94AD BE12 29CF"
+
+# mise sets the suite to the host's release codename. Tailscale signs every
+# release with the one key below; the URL only says where to fetch it.
+[bootstrap.apt.sources.tailscale]
+uris = "https://pkgs.tailscale.com/stable/ubuntu"
+key = "https://pkgs.tailscale.com/stable/ubuntu/resolute.noarmor.gpg"
+fingerprint = "2596 A99E AAB3 3821 893C 0A79 458C A832 957F 5868"
+
+[bootstrap.packages]
+"apt:build-essential" = "latest"
+"apt:code" = "latest"
+"apt:flatpak" = "latest"
+"apt:fontconfig" = "latest"
+# JetBrains Mono for every app; Ghostty draws the Nerd Font symbols itself.
+"apt:fonts-jetbrains-mono" = "latest"
+"apt:fonts-noto-color-emoji" = "latest"
+"apt:ghostty" = "latest"
+# The node that mise installs links libatomic, which minimal images lack.
+"apt:libatomic1" = "latest"
+"apt:pkg-config" = "latest"
+"apt:tailscale" = "latest"
+"apt:zsh" = "latest"
+"flatpak-user:io.podman_desktop.PodmanDesktop" = "latest"
+# Obsidian and Slack publish their Linux apps as snaps, which keep themselves up
+# to date.
+"snap:obsidian" = { classic = true }
+"snap:slack" = "latest"
+
+# mise does not configure flatpak remotes. Once flatpak is installed (the machine
+# run installs it), the user's Flathub remote is added and the flatpak apps
+# install for the user, which needs no root.
+[bootstrap.hooks.post-tools]
+description = "Add Flathub for the user and install the flatpak apps"
+run = '''
+command -v flatpak >/dev/null || exit 0
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+mise bootstrap packages apply --manager flatpak-user --yes
+'''
+
+# Ubuntu ships these two commands under other names. They link once the machine
+# run has installed bat and fd, and a user run before that leaves them for the
+# next one.
+[bootstrap.hooks.post-dotfiles]
+description = "Link bat and fd under their upstream names"
+run = '''
+mkdir -p "$HOME/.local/bin"
+[ ! -x /usr/bin/batcat ] || ln -sfn /usr/bin/batcat "$HOME/.local/bin/bat"
+[ ! -x /usr/bin/fdfind ] || ln -sfn /usr/bin/fdfind "$HOME/.local/bin/fd"
+'''
+
+# The self-update timer: daily, `fleet update && fleet apply` as the user. A unit
+# gets neither the shell's PATH nor mise's activation, so PATH names the shims
+# that resolve fleet.
+[bootstrap.linux.systemd.units.fleet-update]
+description = "Update fleet and apply the user baseline"
+type = "oneshot"
+exec_start = "/bin/sh -c 'fleet update && fleet apply'"
+environment = { PATH = "%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin" }
+start = false
+wanted_by = []
+
+[bootstrap.linux.systemd.units.fleet-update-daily]
+description = "Update fleet and apply the user baseline daily"
+on_calendar = "daily"
+persistent = true
+randomized_delay_sec = "1h"
+unit = "fleet-update"
+
+[dotfiles]
+# pnpm's default home on Linux: `pnpm add -g` installs there, last on PATH.
+"~/.zshenv/pnpm" = { block = '''
+export PNPM_HOME="$HOME/.local/share/pnpm"
+path+=("$PNPM_HOME/bin")''' }

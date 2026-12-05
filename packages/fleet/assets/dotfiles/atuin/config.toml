@@ -1,0 +1,14 @@
+# atuin on its upstream defaults except the three settings below. History is
+# local to each host; no host logs in to a sync server.
+# Reference: https://docs.atuin.sh/configuration/config/
+
+## Enter runs the selected command; Tab returns it to the prompt for editing.
+enter_accept = true
+
+## mise owns atuin's version, so atuin's own release check would only nag.
+## With it off, atuin makes no update-check network requests.
+update_check = false
+
+## Select a result with Ctrl-0..9 instead of Alt-0..9: Ghostty binds Alt-1..9 to
+## tabs on Linux, and macOS has no Alt key, so Ctrl works the same everywhere.
+ctrl_n_shortcuts = true

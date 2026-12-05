@@ -1,7 +1,9 @@
 import { Command } from 'commander';
+import { apply } from './apply';
 import { configGet, configSet } from './config';
 import type { Context } from './context';
 import { init } from './init';
+import { update } from './update';
 import { verify } from './verify';
 
 /**
@@ -50,6 +52,24 @@ export function buildProgram(
     .action(async (key: string, value: string | undefined) => {
       configSet(await context(), key, value);
       exit(0);
+    });
+
+  program
+    .command('apply')
+    .description(
+      'apply the user layer; with --machine, the machine layer (run under sudo)',
+    )
+    .option('--machine', 'apply the parts that need root')
+    .option('--dry-run', 'show what would change')
+    .action(async (options) => {
+      exit(await apply(await context(), options));
+    });
+
+  program
+    .command('update')
+    .description('upgrade fleet through mise, then mise itself')
+    .action(async () => {
+      exit(await update(await context()));
     });
 
   program
