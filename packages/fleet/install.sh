@@ -5,7 +5,10 @@
 #   curl -fsSL <url>/install.sh | sh -s -- [fleet init flags]
 #
 # Everything after `--` goes to `fleet init` (--icon, --wallpaper, --layers).
-# FLEET_VERSION pins a version; fleet follows `latest` otherwise.
+# FLEET_VERSION pins a version; fleet follows `latest` otherwise. A release
+# reaches a host a day after it is published, on purpose: mise hides each
+# version for 24h (`minimum_release_age`), so a bad release can be pulled
+# before any host takes it.
 # FLEET_SOURCE=<path to a packed tarball> installs that tarball instead of the
 # package from npm, to test a build before it is published.
 set -eu
@@ -48,7 +51,17 @@ EOF
   chmod +x "$bin/fleet"
   run_fleet() { "$bin/fleet" "$@"; }
 else
-  "$mise" use --global "npm:@leclabs/fleet@${FLEET_VERSION:-latest}"
+  # mise's npm backend refuses a package whose name was first published under
+  # 30 days ago (`minimumPackageAge`, 43200 minutes) unless the tool entry sets
+  # `allow_low_downloads`. The option is stored in the global config, so
+  # `mise upgrade` (fleet update) keeps it. The 24h `minimum_release_age` is
+  # left as mise has it.
+  #
+  # fleet is a node program: its bin runs `node` from PATH, which mise's npm
+  # backend installs for its own use only. The baseline declares the same node
+  # (`node = "lts"`), so this entry agrees with it.
+  "$mise" use --global node@lts
+  "$mise" use --global "npm:@leclabs/fleet[allow_low_downloads=true]@${FLEET_VERSION:-latest}"
   run_fleet() { "$mise" exec -- fleet "$@"; }
 fi
 

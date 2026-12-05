@@ -18,6 +18,23 @@ database and failed with `migration ... missing in the resolved migrations`.
 `fleet verify` enforces the rule: every command must resolve to its declared
 channel, and other copies are reported as warnings.
 
+### mise's npm backend guards a new package twice
+
+mise refuses an npm package whose name was first published under 30 days ago
+(`minimumPackageAge`, 43200 minutes) unless the tool entry sets
+`allow_low_downloads = true`, and hides each version for 24 hours after its
+release (`minimum_release_age`): `no versions found for npm:@leclabs/fleet
+matching minimum_release_age (24h)`. `install.sh` writes the first option into
+the global tool entry, `"npm:@leclabs/fleet" = { version = "latest",
+allow_low_downloads = "true" }`, and `mise upgrade npm:@leclabs/fleet` keeps it
+(measured). The 24-hour delay is kept: a release reaches hosts a day later, and
+a pinned `FLEET_VERSION` installs a newer one at once.
+
+mise's npm backend also installs node for its own use only: on a host with no
+node, the package's bin failed with `exec: node: not found`. `install.sh`
+therefore declares `node@lts` globally first, which the baseline's own
+`node = "lts"` agrees with.
+
 ### Shell hooks live only in managed blocks
 
 Vendor installers append PATH exports and init hooks to `~/.zshrc`, `~/.bashrc`
