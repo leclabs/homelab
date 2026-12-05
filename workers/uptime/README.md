@@ -94,6 +94,7 @@ logs in nor deploys, keeps the one ES-module bundle `dist/index.js` and writes
 | `bundle`    | the bundle file beside it                                                                 |
 | `metadata`  | the `metadata` part of the script upload: `main_module`, `compatibility_date`, `bindings` |
 | `schedules` | the body of the schedules call                                                            |
+| `subdomain` | the body of the subdomain call: `enabled`, `previews_enabled` (workers.dev, off)          |
 | `domains`   | one custom domain each: `hostname`, `service`, `zone_name`                                |
 
 Run it locally with no login: `pnpm --filter uptime exec wrangler dev --local
@@ -117,7 +118,10 @@ through the Cloudflare API, no wrangler login:
    part `index.js` (the bundle, `application/javascript+module`).
 4. Set the cron, `PUT /accounts/{id}/workers/scripts/{name}/schedules`, with
    `deploy.json`'s `schedules` as the body.
-5. Attach the domain, `PUT /accounts/{id}/workers/domains`, with each entry of
+5. Turn the workers.dev subdomain and its previews off,
+   `POST /accounts/{id}/workers/scripts/{name}/subdomain`, with `deploy.json`'s
+   `subdomain` as the body.
+6. Attach the domain, `PUT /accounts/{id}/workers/domains`, with each entry of
    `domains`.
 
 Email Routing must be enabled on `leclabs.ai` with

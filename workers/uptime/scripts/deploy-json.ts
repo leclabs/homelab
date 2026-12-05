@@ -4,6 +4,8 @@
 export interface WranglerConfig {
   name: string;
   main: string;
+  workers_dev?: boolean;
+  preview_urls?: boolean;
   compatibility_date: string;
   routes?: { pattern: string; custom_domain?: boolean; zone_name?: string }[];
   triggers?: { crons?: string[] };
@@ -25,6 +27,8 @@ export interface DeployJson {
   };
   /** The body of PUT /accounts/{id}/workers/scripts/{name}/schedules. */
   schedules: { cron: string }[];
+  /** The body of POST /accounts/{id}/workers/scripts/{name}/subdomain. */
+  subdomain: { enabled: boolean; previews_enabled: boolean };
   /** Custom domains: PUT /accounts/{id}/workers/domains, one call each. */
   domains: { hostname: string; service: string; zone_name?: string }[];
 }
@@ -67,6 +71,11 @@ export function deployJson(config: WranglerConfig, bundle: string): DeployJson {
       ],
     },
     schedules: (config.triggers?.crons ?? []).map((cron) => ({ cron })),
+    // wrangler's defaults: workers.dev on, previews following it.
+    subdomain: {
+      enabled: config.workers_dev ?? true,
+      previews_enabled: config.preview_urls ?? config.workers_dev ?? true,
+    },
     domains: (config.routes ?? [])
       .filter((r) => r.custom_domain)
       .map((r) => ({

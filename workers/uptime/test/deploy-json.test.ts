@@ -23,6 +23,26 @@ describe('deployJson', () => {
     ]);
   });
 
+  it('turns the workers.dev subdomain and its previews off, as wrangler.json does', () => {
+    expect(deploy.subdomain).toEqual({
+      enabled: false,
+      previews_enabled: false,
+    });
+  });
+
+  it('follows wrangler for the subdomain: on by default, previews following it', () => {
+    const on = deployJson(
+      { ...config, workers_dev: undefined, preview_urls: undefined },
+      'index.js',
+    );
+    expect(on.subdomain).toEqual({ enabled: true, previews_enabled: true });
+    const split = deployJson(
+      { ...config, workers_dev: true, preview_urls: false },
+      'index.js',
+    );
+    expect(split.subdomain).toEqual({ enabled: true, previews_enabled: false });
+  });
+
   it('binds KV STATE, send_email ALERTS restricted to its destination, and the plain vars', () => {
     const { bindings } = deploy.metadata;
     expect(bindings).toContainEqual({
