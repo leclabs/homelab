@@ -58,3 +58,9 @@ stack="${usage_stack}"
 . scripts/stack.sh
 docker compose logs -f
 '''
+
+# Backup tasks run from the repo root on the stack host (design/decisions/0007).
+
+[tasks.backup]
+description = "Back up /srv to R2: pg_dump each PostgreSQL, restic backup, forget with the retention, restic check on Sundays; the first run initialises the repository"
+run = "sh scripts/backup.sh"
