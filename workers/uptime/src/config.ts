@@ -28,7 +28,10 @@ export const CHECKS: readonly Check[] = [
   },
 ];
 
-export const JOBS: readonly Job[] = [{ name: 'backup', maxAgeMs: 26 * HOUR }];
+export const JOBS: readonly Job[] = [
+  { name: 'backup', maxAgeMs: 26 * HOUR },
+  { name: 'renovate', maxAgeMs: 26 * HOUR },
+];
 
 /** Consecutive failed probes before a check is down, to ride out a blip. */
 export const FAILURES_TO_DOWN = 2;

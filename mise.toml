@@ -68,3 +68,9 @@ run = "sh scripts/backup.sh"
 [tasks.timers]
 description = "Install units/*.service and units/*.timer as systemd user units, enable lingering and each timer"
 run = "sh scripts/timers.sh"
+
+# Renovate (design/decisions/0005), run from the repo root on the stack host.
+
+[tasks.renovate]
+description = "Run Renovate once against leclabs/homelab: a pull request per new tag or digest of every pinned dependency, and the Dependency Dashboard"
+run = "sh scripts/renovate.sh"

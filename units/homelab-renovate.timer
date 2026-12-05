@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Renovate nightly
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+RandomizedDelaySec=30min
+Persistent=yes
+Unit=homelab-renovate.service
+
+[Install]
+WantedBy=timers.target
