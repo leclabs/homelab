@@ -33,9 +33,11 @@ one group for `forget`.
 3. `restic forget --prune` keeping 7 daily, 4 weekly and 12 monthly snapshots.
 4. `restic check` on Sundays.
 
-The first run initialises the repository. Any failing step fails the task, and
-the previous dump stays in place when a dump fails. The script ends at one
-marked hook point for the monitoring ping (LEX-55).
+The first run initialises the repository. A failing restic step fails the task
+at once. A failing dump keeps the previous dump and does not stop the run:
+`/srv` is backed up with the last good dump, then the task exits non-zero
+naming the failed dump. The script ends at one marked hook point for the
+monitoring ping (LEX-55).
 
 ## Schedule
 
@@ -96,17 +98,20 @@ directory, never over `/srv` first:
 2. Put the files in place: with the stack down (`mise run down <stack>`), copy
    `/tmp/restore/srv/<stack>/` to `/srv/<stack>/` with ownership kept (the
    restore keeps each file's uid), except its `postgres` directory.
-3. A PostgreSQL comes back from its dump. Bring the stack up so `init` creates
-   an empty `/srv/<stack>/postgres` and PostgreSQL initialises it, stop the
-   services that use the database, then load the dump:
+3. A PostgreSQL comes back from its dump. Start only its service, so no
+   application migrates and bootstraps an empty database first: `init` creates
+   an empty `/srv/<stack>/postgres` and PostgreSQL initialises it. Load the
+   dump, then bring the whole stack up:
 
    ```sh
+   sops exec-env stacks/<stack>/secrets.sops.env \
+     'docker compose -f stacks/<stack>/compose.yaml up -d --wait postgresql'
    docker exec -i <container> pg_restore -U <user> -d <database> --clean --if-exists --no-owner \
      < /tmp/restore/srv/backup/dumps/<name>.dump
+   mise run up <stack>
    ```
 
-   Start the stack again. For authentik that is `auth-postgresql-1`, user and
-   database `authentik`, stopping `auth-server-1` and `auth-worker-1` first.
+   For authentik that is `auth-postgresql-1`, user and database `authentik`.
 
 4. Prove it: sign in, or compare a table's row count with the dump's
    (`authentik_core_user` for authentik).
