@@ -1,4 +1,10 @@
-import { cpSync, lstatSync, mkdirSync, readlinkSync } from 'node:fs';
+import {
+  cpSync,
+  lstatSync,
+  mkdirSync,
+  readlinkSync,
+  symlinkSync,
+} from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parse } from 'smol-toml';
 import { FRAGMENT_PREFIX, buildFragments, miseConfigDir } from './baseline';
@@ -83,8 +89,9 @@ function isOurLink(owned: Owned): boolean {
 /**
  * The files the user holds where the baseline links its own, which `fleet
  * apply` replaces. Each is copied, as it is, under
- * `~/.local/share/fleet/backups/<stamp>/` at its path relative to the home, so
- * restoring one is a copy back. Nothing is copied when `dryRun` is set.
+ * `~/.local/share/fleet/backups/<stamp>/` at its path relative to the home (a
+ * link as a link, even one whose target is gone), so restoring one is a copy
+ * back. Nothing is copied when `dryRun` is set.
  */
 export function saveReplaced(
   platform: Platform,
@@ -110,12 +117,18 @@ export function saveReplaced(
     );
     if (!options.dryRun) {
       mkdirSync(dirname(backup), { recursive: true });
-      cpSync(entry.target, backup, {
-        recursive: true,
-        verbatimSymlinks: true,
-        errorOnExist: true,
-        force: false,
-      });
+      if (lstatSync(entry.target).isSymbolicLink()) {
+        // A link is saved as a link, its target string as it is: one whose
+        // target is gone cannot be copied.
+        symlinkSync(readlinkSync(entry.target), backup);
+      } else {
+        cpSync(entry.target, backup, {
+          recursive: true,
+          verbatimSymlinks: true,
+          errorOnExist: true,
+          force: false,
+        });
+      }
     }
     saved.push({ target: entry.target, backup });
   }
