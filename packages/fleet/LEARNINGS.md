@@ -29,9 +29,8 @@ line outside the blocks that changes PATH or loads a tool's setup, a second
 (`/etc/skel` on Ubuntu). On one host, rustup's `. "$HOME/.cargo/env"` stood in
 `~/.zshenv`, `~/.profile` and `~/.bashrc`, left by an install that predates the
 fleet, while the check looked only for a second mise activation and passed; that
-line now warns, and what it puts on PATH also shows as a second copy of a
-declared tool, which verify warns of, or as a command that resolves elsewhere,
-which it fails.
+line now warns. Nothing else catches it: rustup's bin directory is the declared
+rust's own, so its commands resolve as declared.
 
 ### mise owns /opt/homebrew without Homebrew
 
