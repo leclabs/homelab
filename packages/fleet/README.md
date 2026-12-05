@@ -15,16 +15,39 @@ curl -fsSL https://raw.githubusercontent.com/leclabs/homelab/main/packages/fleet
 ```
 
 `install.sh` installs mise if it is absent (`curl https://mise.run | sh`), then
-`mise use -g npm:@leclabs/fleet`, then runs `fleet init`. Flags after `--` go to
-`fleet init`:
+`mise use -g npm:@leclabs/fleet[allow_low_downloads=true,node=lts]`, then runs
+`fleet init`. mise guards npm installs twice, and `install.sh` answers one guard
+and keeps the other: see [Installing from npm](#installing-from-npm). Flags
+after `--` go to `fleet init`:
 
 ```sh
 curl -fsSL <url> | sh -s -- --icon 🔥 --layers docker
 ```
 
 - `FLEET_VERSION=<version>` pins a version; fleet follows `latest` otherwise.
+  `fleet --version` prints the installed one.
 - `FLEET_SOURCE=<path to a packed tarball>` installs that tarball instead of
   the package from npm, to try a build before it is published.
+
+### Installing from npm
+
+mise's npm backend has two guards, and both apply to fleet:
+
+- mise's reputation check for npm packages refuses a package with fewer weekly
+  downloads than `lowDownloadThreshold` (1000 by default), a name similar to a
+  popular package, or a newly registered name (under 30 days, as measured),
+  unless the tool entry sets `allow_low_downloads = true`. `install.sh` sets it,
+  and the global config keeps it, so `fleet update` (`mise upgrade`) keeps it
+  too. It is a permanent setting for fleet, not a 30-day one: a small package
+  stays under the download threshold.
+- Each version is hidden for 24 hours after it is published
+  (`minimum_release_age`). The delay is kept on purpose: a release reaches
+  hosts a day later, so a bad release can be pulled first. `FLEET_VERSION=<version>`
+  installs a newer one at once.
+
+fleet runs on node, and mise's npm backend installs node for its own use only,
+so the tool entry sets `node=lts`: fleet has its own node, and a node you
+declare globally stays as it is.
 
 Prerequisites on a minimal image: `curl`, `git` and `ca-certificates` for
 `install.sh` and `fleet apply`, and `libatomic1` for the node that mise

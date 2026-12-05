@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import pkg from '../package.json';
 import { apply } from './apply';
 import { configGet, configSet } from './config';
 import type { Context } from './context';
@@ -18,6 +19,7 @@ export function buildProgram(
     .description(
       'Applies one opinionated baseline to the host it runs on, with mise bootstrap as its engine.',
     )
+    .version(pkg.version)
     .exitOverride()
     .showHelpAfterError();
 
