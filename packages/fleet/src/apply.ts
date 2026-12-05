@@ -1,6 +1,7 @@
-import { renderBaseline, renderPreview } from './baseline';
+import { miseConfigDir, renderBaseline, renderPreview } from './baseline';
 import type { Context } from './context';
 import { FleetError } from './exec';
+import { createGroup, declaredGroups, missingGroups } from './groups';
 import { loadHost } from './host';
 import { bootstrapArgs, locateMise, miseEnv } from './mise';
 import { ownedPaths, saveReplaced } from './takeover';
@@ -40,6 +41,34 @@ async function elevate(ctx: Context, options: ApplyOptions): Promise<number> {
     );
   }
   return result.code;
+}
+
+/**
+ * Creates the groups the rendered config declares and the host lacks. mise
+ * 2026.12 fails `bootstrap` with ENOENT on a declared group that does not exist
+ * where `group:` in /etc/nsswitch.conf lists sss (see
+ * upstream/mise-missing-group-enoent.md), so the groups exist before mise
+ * runs. A dry run reports them instead. Returns how many groups were missing.
+ * Linux only: the report is of mise on
+ * Linux, and macOS keeps its groups with mise.
+ */
+async function ensureGroups(
+  ctx: Context,
+  configDir: string,
+  dryRun: boolean | undefined,
+): Promise<number> {
+  if (ctx.platform.os !== 'linux') return 0;
+  const missing = await missingGroups(ctx.exec, declaredGroups(configDir));
+  for (const group of missing) {
+    const kind = group.system ? 'system group' : 'group';
+    if (dryRun) {
+      ctx.log(`would create ${kind} ${group.name}`);
+    } else {
+      await createGroup(ctx.exec, group);
+      ctx.log(`created ${kind} ${group.name}`);
+    }
+  }
+  return missing.length;
 }
 
 /**
@@ -88,7 +117,14 @@ export async function apply(
       }
     }
 
-    const env = miseEnv(scope, platform, ctx.env, preview?.configDir);
+    const configDir =
+      preview?.configDir ?? miseConfigDir(platform.account.home);
+    const missingCount =
+      scope === 'machine'
+        ? await ensureGroups(ctx, configDir, options.dryRun)
+        : 0;
+
+    const env = miseEnv(scope, platform, ctx.env, configDir);
     const result = await ctx.exec(
       mise,
       bootstrapArgs(scope, {
@@ -97,7 +133,14 @@ export async function apply(
       }),
       { env, inherit: true },
     );
-    if (result.code !== 0) return result.code;
+    if (result.code !== 0) {
+      if (options.dryRun && missingCount > 0) {
+        ctx.warn(
+          'mise cannot plan while a declared group is missing on this host (see above); run `fleet apply --machine` to create it',
+        );
+      }
+      return result.code;
+    }
   } finally {
     preview?.cleanup();
   }

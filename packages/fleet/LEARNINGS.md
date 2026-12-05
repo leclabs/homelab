@@ -273,6 +273,23 @@ on a host with the nvidia layer, `fleet verify` fails when the recommended
 driver is missing or another version of the module is loaded, which a reboot
 after a branch change resolves.
 
+### A declared group that does not exist fails mise where NSS lists sss
+
+mise 2026.12 fails `bootstrap` with `ENOENT: No such file or directory`
+(`crates/mise-system/src/accounts.rs:351`, measured in 2026.12.1 and 2026.12.2)
+on a `[bootstrap.groups.<name>]` or a `groups` entry of a user whose group does
+not exist, when `/etc/nsswitch.conf` has `group: files systemd sss` (an Ubuntu
+desktop managed with sssd). The same config plans a `create` with `group: files`
+or `files systemd`, and a group that exists passes: the lookup answers "not
+found" while `errno` is `ENOENT`, and mise reads that as a failure (an
+inference from the symptom). The docker layer meets it, since it declares
+`docker` before the package creates it. `fleet apply --machine` therefore
+creates every declared group `getent group` does not find, with `groupadd`
+(`--system` where declared system), before it runs mise, and a dry run reports
+them. The report to mise is drafted in
+[upstream/mise-missing-group-enoent.md](upstream/mise-missing-group-enoent.md);
+the workaround goes when mise fixes it.
+
 ## Shells
 
 ### `ssh <host> <command>` reads only ~/.zshenv

@@ -196,6 +196,13 @@ for it:
 | machine | `macos-launchd-daemons`, `final-hook`                                              | LaunchDaemons run as root; the `final` hook regenerates the boot menu on an NVIDIA host.                                                                                                        |
 | neither | `compose`, `ssh`                                                                   | Left out on purpose: the baseline declares no Compose project and no ssh trust (fleet holds no inventory and no hub).                                                                           |
 
+The machine run on Linux creates the groups the rendered config declares
+(`[bootstrap.groups.*]`, and each `groups` entry of `[bootstrap.users.*]`) that
+`getent group` does not find, with `groupadd` (`--system` where declared
+system), before it runs mise; `--dry-run` reports them instead. mise 2026.12
+fails with `ENOENT` on a missing declared group where `/etc/nsswitch.conf` lists
+`sss` for `group` ([LEARNINGS](LEARNINGS.md#a-declared-group-that-does-not-exist-fails-mise-where-nss-lists-sss)).
+
 Three settings keep the scopes apart:
 
 - The user run sets `MISE_SYSTEM_PACKAGES_SUDO=false`, so a step that needs root
@@ -282,7 +289,8 @@ packages/fleet/test/container.sh --machine    # the machine layer with docker, a
 in a fresh `ubuntu:26.04` container. The first two install the prerequisites as
 root, then run `install.sh` and `fleet apply` as a user with no sudo, once on a
 home that already holds a `~/.config/git/config` of its own. `--machine` boots
-systemd and gives the user sudo, runs `fleet apply --machine` with the docker
+systemd, gives the user sudo and a `group: files systemd sss` NSS with no
+`docker` group yet, runs `fleet apply --machine` with the docker
 layer, and checks docker-ce is installed, the user is in `docker`, and
 `/etc/docker/daemon.json` sets the `local` log driver. `--machine` then
 applies the user layer and checks that `fleet verify` passes on the whole
