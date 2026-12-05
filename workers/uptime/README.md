@@ -109,20 +109,22 @@ the cron.
 No Cloudflare API token lives on a host; whoever holds one deploys `dist/`
 through the Cloudflare API, no wrangler login:
 
-1. Once, create the KV namespace (`POST /accounts/{id}/storage/kv/namespaces`,
-   title `uptime-state`) and put its id in `wrangler.json`
-   `kv_namespaces[0].id`, replacing `REPLACE_WITH_KV_NAMESPACE_ID`; commit it.
-2. `pnpm --filter uptime build`.
-3. Upload the script, `PUT /accounts/{id}/workers/scripts/{name}`, multipart:
+1. `pnpm --filter uptime build`.
+2. Upload the script, `PUT /accounts/{id}/workers/scripts/{name}`, multipart:
    the part `metadata` (`deploy.json`'s `metadata`, `application/json`) and the
    part `index.js` (the bundle, `application/javascript+module`).
-4. Set the cron, `PUT /accounts/{id}/workers/scripts/{name}/schedules`, with
+3. Set the cron, `PUT /accounts/{id}/workers/scripts/{name}/schedules`, with
    `deploy.json`'s `schedules` as the body.
-5. Turn the workers.dev subdomain and its previews off,
+4. Turn the workers.dev subdomain and its previews off,
    `POST /accounts/{id}/workers/scripts/{name}/subdomain`, with `deploy.json`'s
    `subdomain` as the body.
-6. Attach the domain, `PUT /accounts/{id}/workers/domains`, with each entry of
+5. Attach the domain, `PUT /accounts/{id}/workers/domains`, with each entry of
    `domains`.
+
+`wrangler.json` holds the id of the KV namespace `uptime-state`. If the
+namespace is ever recreated (`POST /accounts/{id}/storage/kv/namespaces`, title
+`uptime-state`), put its new id in `kv_namespaces[0].id` and rebuild; the state
+(each check's last status, the last heartbeat) starts empty.
 
 Email Routing must be enabled on `leclabs.ai` with
 `lance.caraccioli@gmail.com` a verified destination address.
