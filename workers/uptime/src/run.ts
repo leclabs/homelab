@@ -15,9 +15,9 @@ import {
 import { type Fetch, probe } from './probe.ts';
 import {
   type CheckState,
-  type JobState,
   evaluateCheck,
   evaluateJob,
+  type JobState,
 } from './state.ts';
 import type { KV, Send } from './types.ts';
 

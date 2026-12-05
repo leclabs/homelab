@@ -1,20 +1,24 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "ignore": ["dist", "node_modules"]
+    // Markdown is Prettier's (see .prettierrc); Biome 2 would format it too.
+    "includes": ["**", "!**/dist", "!**/node_modules", "!**/*.md"]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 },
   "linter": {
     "enabled": true,
-    "rules": { "recommended": true }
+    "rules": { "preset": "recommended" }
   },
   "javascript": { "formatter": { "quoteStyle": "single" } },
+  // Biome 2 expands every array in package.json; keep Biome 1's one-line
+  // arrays that fit.
+  "json": { "formatter": { "expand": "auto" } },
   "overrides": [
     {
       // tsc reads every `tsconfig*.json` as JSONC; Biome special-cases the
       // bare `tsconfig.json` name only.
-      "include": ["**/tsconfig.*.json"],
+      "includes": ["**/tsconfig.*.json"],
       "json": { "parser": { "allowComments": true } }
     }
   ]
