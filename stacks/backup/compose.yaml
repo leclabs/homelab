@@ -1,0 +1,64 @@
+# restic, the nightly off-site backup of /srv to Cloudflare R2
+# (design/decisions/0007). A one-shot: `mise run backup` runs it, and so does
+# the timer `mise run timers` installs. RESTIC_PASSWORD, AWS_ACCESS_KEY_ID and
+# AWS_SECRET_ACCESS_KEY come from the environment `mise run backup` decrypts
+# out of secrets.sops.env (design/decisions/0006).
+name: backup
+
+services:
+  restic:
+    image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+    restart: "no"
+    # A snapshot records its host, and `forget` groups by it: a fixed name keeps
+    # every snapshot of ember in one group.
+    hostname: ember
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Reads past the permissions of each stack's state, which belongs to that
+    # stack's uid; writes nothing there.
+    cap_add:
+      - DAC_READ_SEARCH
+    environment:
+      RESTIC_REPOSITORY: s3:https://2491476f531452b8f1e541d6066f9363.r2.cloudflarestorage.com/homelab-backup/ember
+      RESTIC_PASSWORD:
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_DEFAULT_REGION: auto
+      RESTIC_CACHE_DIR: /cache
+    tmpfs:
+      - /cache:size=512m
+      - /tmp
+    volumes:
+      - /srv:/srv:ro
+
+  # Creates /srv/backup/dumps for the host user that runs `mise run backup`,
+  # which writes the database dumps there. Run by that task, never by `up`.
+  init:
+    profiles:
+      - init
+    image: busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    restart: "no"
+    read_only: true
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+    environment:
+      DUMPS_OWNER:
+    command:
+      - sh
+      - -ec
+      - |
+        : "$${DUMPS_OWNER:?DUMPS_OWNER is not set}"
+        mkdir -p /srv/backup/dumps
+        chown "$$DUMPS_OWNER" /srv/backup/dumps
+        chmod 700 /srv/backup/dumps
+    volumes:
+      - /srv/backup:/srv/backup

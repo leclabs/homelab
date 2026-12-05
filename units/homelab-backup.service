@@ -1,0 +1,15 @@
+[Unit]
+Description=Back up /srv to Cloudflare R2 with restic
+StartLimitIntervalSec=2h
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+Environment="PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+# A user unit cannot order itself after the system's docker.service: wait for
+# the daemon, at most five minutes, so a catch-up run at boot finds it.
+ExecStartPre=/bin/sh -c 'for i in $$(seq 60); do docker info >/dev/null 2>&1 && exit 0; sleep 5; done; exit 1'
+ExecStart=%h/.local/bin/mise run backup
+Restart=on-failure
+RestartSec=10min
