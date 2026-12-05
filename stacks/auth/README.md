@@ -102,8 +102,8 @@ cd stacks/auth
 docker compose exec server ak <command>
 ```
 
-`docker compose exec server ak --help` lists the commands, among them `shell`
-and `apply_blueprint`.
+`docker compose exec server ak --help` lists the commands, among them
+`create_recovery_key`, `shell` and `apply_blueprint`.
 
 ## Applications
 
@@ -138,15 +138,25 @@ should be bound to PKCE sends it itself; `oidc-test` is exercised that way.
 
 ## Locked out
 
-authentik has no mail here, and no recovery flow is configured, so a
-`create_recovery_key` link has nowhere to go and is not relied on. Reset a
-user's password from the host instead. In 2026.11 `User.set_password` raises:
-passwords are `PasswordDevice`s, set through `PasswordDevice.set_password`.
-`NEWPW` reaches the container through the environment, so it never appears in
-a process list or a log:
+The recovery link is the first way back in, for a lost password or a lost
+passkey. It needs no mail and no recovery flow. From `stacks/auth/` on the
+stack host, run it in your own terminal, since it prints a live login link:
 
 ```sh
-cd stacks/auth
+docker compose exec server ak create_recovery_key 15 <user>
+```
+
+The link is valid for 15 minutes and for one use. It prints as a path,
+`/recovery/use-token/<key>/`; open it on `https://oidc.leclabs.ai`. It signs the
+user in and lands on `/if/user/`, where they set a password or register a new
+passkey. Reuse gives a 404.
+
+To set a password directly instead: in 2026.11 `User.set_password` raises,
+because passwords are `PasswordDevice`s, set through
+`PasswordDevice.set_password`. `NEWPW` reaches the container through the
+environment, so it never appears in a process list or a log:
+
+```sh
 read -rs NEWPW && export NEWPW
 docker compose exec -T -e NEWPW server ak shell <<'PY'
 import os
@@ -157,8 +167,5 @@ PY
 unset NEWPW
 ```
 
-A password sign-in still asks for the passkey while the user has one, so a user
-who lost their passkey as well deletes the device in the same shell
-(`WebAuthnDevice.objects.filter(user=...).delete()` from
-`authentik.stages.authenticator_webauthn.models`), then signs in with the
-password and registers a new passkey.
+A password sign-in still asks for the passkey while the user has one; the
+recovery link does not.
