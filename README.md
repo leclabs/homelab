@@ -5,9 +5,10 @@ those hosts run, internal and public.
 
 - Architecture: [`design/architecture/homelab.md`](design/architecture/homelab.md)
 - Decisions: [`design/decisions/`](design/decisions/)
+- Fleet tool: [`packages/fleet`](packages/fleet), published as `@leclabs/fleet`
 - Work: Linear, team LecLabs (`LEX`), project "homelab launch"
 
-The fleet tool and the stacks arrive with the project's first issues.
+The stacks arrive with the project's next issues.
 
 ## Working here
 
