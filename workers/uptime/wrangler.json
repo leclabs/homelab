@@ -13,7 +13,7 @@
   ],
   "triggers": { "crons": ["*/5 * * * *"] },
   "kv_namespaces": [
-    { "binding": "STATE", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+    { "binding": "STATE", "id": "7b47c4b0280b4780bd54aeaa80cca67a" }
   ],
   "send_email": [
     { "name": "ALERTS", "destination_address": "lance.caraccioli@gmail.com" }
