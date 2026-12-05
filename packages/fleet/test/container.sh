@@ -10,7 +10,9 @@
 #                                  `fleet verify` passes until a declared tool is
 #                                  removed
 #   test/container.sh --machine    the machine layer with docker, as a user with
-#                                  sudo: `fleet apply --machine` asks sudo itself
+#                                  sudo: `fleet apply --machine` asks sudo itself;
+#                                  then the user layer, and `fleet verify` passes
+#                                  until a declared tool is removed
 #
 # Both user-layer runs start with a git config of the user's own in the way, and
 # check it is replaced and saved. PODMAN overrides the podman command.
@@ -116,20 +118,23 @@ echo "container test passed"
 EOF
 
 # The machine layer as root, without docker, so the systemd container holds the
-# whole baseline; then the acceptance check, as the user.
+# whole baseline.
 cat >"$work/machine-root.sh" <<'EOF'
 set -eu
 export HOME=/home/ubuntu
 node="$(ls "$HOME"/.local/share/mise/installs/node/*/bin/node | head -n 1)"
 fleet="$(ls "$HOME"/.local/share/fleet/source/lib/node_modules/@leclabs/fleet/dist/fleet.js)"
 cd "$HOME"
-runuser -u ubuntu -- "$node" "$fleet" config set layers # the docker layer needs systemd
+# The docker layer is left out: dockerd starts only in the --machine container,
+# which is privileged and has its own /var/lib/docker volume.
+runuser -u ubuntu -- "$node" "$fleet" config set layers
 SUDO_USER=ubuntu "$node" "$fleet" apply --machine
 # The user layer again: it links bat and fd, and installs the flatpak apps,
 # once the machine layer has installed their programs.
 runuser -u ubuntu -- "$node" "$fleet" apply
 EOF
 
+# The acceptance check, as the user, once both layers are applied.
 cat >"$work/verify.sh" <<'EOF'
 . /src/common.sh
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
@@ -160,7 +165,9 @@ dpkg -s docker-ce >/dev/null 2>&1 || fail "docker-ce is not installed"
 id -nG ubuntu | tr ' ' '\n' | grep -qx docker || fail "ubuntu is not in the docker group"
 grep -q '"log-driver": "local"' /etc/docker/daemon.json || fail "daemon.json does not set the local log driver"
 
-echo "container test passed"
+# The user layer again: it links bat and fd, and installs the flatpak apps, once
+# the machine layer has installed their programs.
+fleet apply
 EOF
 
 run_user() {
@@ -198,6 +205,7 @@ EOF
     $podman exec "$name" sh -c 'while [ ! -S /run/user/1000/bus ]; do sleep 1; done'
     if [ "$mode" = --machine ]; then
       run_user machine.sh
+      run_user verify.sh
     else
       run_user user.sh
       $podman exec "$name" sh /src/machine-root.sh
