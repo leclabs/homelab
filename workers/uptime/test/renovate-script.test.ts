@@ -64,6 +64,7 @@ describe('scripts/renovate.sh', () => {
     );
     writeFileSync(
       join(dir, 'bin/docker'),
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion in the stub script
       '#!/bin/sh\ncat "$STUB_LOG"\nexit "${STUB_EXIT:-0}"\n',
     );
     chmodSync(join(dir, 'bin/docker'), 0o755);
