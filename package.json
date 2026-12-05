@@ -25,6 +25,8 @@
     "typecheck": "turbo run typecheck",
     "typecheck:test": "turbo run typecheck:test",
     "changeset": "changeset",
+    "version-packages": "changeset version && biome check --write . && prettier --write \"**/CHANGELOG.md\"",
+    "release": "sh scripts/release.sh",
     "prepare": "husky",
     "check": "pnpm build && pnpm lint && pnpm typecheck && pnpm test"
   },
