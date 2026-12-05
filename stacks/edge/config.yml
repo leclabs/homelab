@@ -1,0 +1,20 @@
+# The tunnel's ingress rules (design/decisions/0001). Credentials arrive as
+# TUNNEL_CRED_CONTENTS, so no credentials-file is named here.
+
+# Tunnel `ember`. Its public names are proxied CNAMEs to <id>.cfargotunnel.com.
+tunnel: 23a99772-9dc3-48e4-84d3-6ff42492b461
+
+ingress:
+  - hostname: leclabs.ai
+    service: http://placeholder:80
+  - hostname: www.leclabs.ai
+    service: http://placeholder:80
+  - hostname: caraccioli.me
+    service: http://placeholder:80
+  - hostname: www.caraccioli.me
+    service: http://placeholder:80
+  - hostname: bozwell.ai
+    service: http://placeholder:80
+  - hostname: www.bozwell.ai
+    service: http://placeholder:80
+  - service: http_status:404
