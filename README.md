@@ -18,6 +18,28 @@ The toolchain is pinned by `package.json` (`devEngines`) and installed by
 - `pnpm check` runs build, lint, typecheck and test; CI runs the same.
 - `mise tasks` lists the deploy tasks, each described there.
 
+## Secrets
+
+A stack's secrets are `stacks/<stack>/secrets.sops.env`, committed only as
+SOPS ciphertext to the age recipients in `.sops.yaml`
+([decision 0006](design/decisions/0006-secrets-sops-age.md)). `mise install`
+brings `sops`, `age` and `gitleaks`; `mise run up <stack>` decrypts the file
+into the process environment.
+
+- Edit or create: `sops edit stacks/<stack>/secrets.sops.env`. The plaintext
+  lives only in the editor's temp file.
+- A host joins: on the host, `age-keygen -pq -o ~/.config/sops/age/keys.txt`
+  (mode 600) prints its public key; add that key to `.sops.yaml` under a
+  comment naming the host, then `sops updatekeys stacks/<stack>/secrets.sops.env`
+  for each secrets file and commit.
+- A private key leaks: revoke and re-issue every secret that key could open,
+  then remove its public key from `.sops.yaml` and run `sops updatekeys` on
+  each file. History stays published, so the old ciphertext is only safe once
+  its secrets are dead.
+- Guards: the pre-commit hook rejects a staged `*.sops.*` file without SOPS
+  metadata and runs gitleaks on the staged changes; CI runs gitleaks over the
+  full history.
+
 ## Releasing
 
 A pull request that changes `@leclabs/fleet` carries a changeset
