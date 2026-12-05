@@ -46,7 +46,7 @@ async function elevate(ctx: Context, options: ApplyOptions): Promise<number> {
 /**
  * Creates the groups the rendered config declares and the host lacks. mise
  * 2026.12 fails `bootstrap` with ENOENT on a declared group that does not exist
- * where `group:` in /etc/nsswitch.conf lists systemd or sss (see
+ * where `group:` in /etc/nsswitch.conf lists sss (see
  * upstream/mise-missing-group-enoent.md), so the groups exist before mise
  * runs. A dry run reports them instead. Returns how many groups were missing.
  * Linux only: the report is of mise on
