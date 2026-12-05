@@ -16,7 +16,7 @@ import { loadHost } from './host';
 import { locateMise, miseEnv } from './mise';
 
 export interface Finding {
-  /** The check that found it: bootstrap, resolution, shell, gpu or startup. */
+  /** The check that found it: bootstrap, resolution, shell, gpu, startup or error. */
   check: string;
   message: string;
 }
@@ -33,6 +33,8 @@ export interface VerifyOptions {
   json?: boolean;
   /** Where the kernel reports the loaded NVIDIA module. */
   nvidiaProc?: string;
+  /** The OS's own startup files for a new account; /etc/skel by default. */
+  skeleton?: string;
 }
 
 /**
@@ -128,18 +130,87 @@ function executables(dir: string): string[] {
   }
 }
 
+/** The states in which an entry of `mise bootstrap status --json` matches its declaration. */
+const APPLIED_STATES = new Set([
+  'installed',
+  'applied',
+  'current',
+  'set',
+  'present',
+  'active',
+  'loaded',
+  'running',
+  'enabled',
+]);
+
+/** The keys that name an entry, most specific first. */
+const NAME_KEYS = ['package', 'tool', 'target', 'path_raw', 'path', 'name'];
+/** Keys that hold a list of entries under a section, not part of the section's name. */
+const LIST_KEYS = new Set([
+  'packages',
+  'files',
+  'units',
+  'edits',
+  'agents',
+  'daemons',
+  'entries',
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function describeEntry(
+  section: string,
+  entry: Record<string, unknown>,
+): string {
+  const id = isRecord(entry.id) ? entry.id.name : undefined;
+  const name = [...NAME_KEYS.map((key) => entry[key]), id].find(
+    (value) => typeof value === 'string',
+  );
+  const detail = [entry.edit, entry.reason]
+    .filter((value) => typeof value === 'string' && value !== '')
+    .join(', ');
+  const what = entry.state ?? `action ${entry.action}`;
+  return `${section}  ${name ?? '?'}  ${what}${detail ? ` (${detail})` : ''}`;
+}
+
 /**
- * The lines of `mise bootstrap status` that report drift. A skipped entry is a
- * host that cannot take it, which mise says so of: no snap or systemd user
- * manager in a container, no brew formulae on an Intel Mac (the macos-x64 layer
- * declares their replacements as tools, which resolution checks).
+ * The entries of a status report that differ from the configuration: every
+ * entry whose `state` is not an applied one, and every planned `action` other
+ * than a no-op. A skipped entry is a host that cannot take it, which mise says
+ * so of: no snap or systemd user manager in a container, no brew formulae on an
+ * Intel Mac (the macos-x64 layer declares their replacements as tools, which
+ * resolution checks), so it is not drift.
  */
-export function differingLines(stdout: string): string[] {
-  return stdout
-    .split('\n')
-    .filter((line) => !/^(Last applied|mise )/.test(line))
-    .filter((line) => !/\sskipped\b/.test(line))
-    .filter((line) => /missing|differs|mismatch|unknown|not /.test(line));
+export function drift(status: unknown, path: string[] = []): string[] {
+  if (Array.isArray(status)) {
+    return status.flatMap((item) => drift(item, path));
+  }
+  if (!isRecord(status)) return [];
+  const section = path
+    .filter((key, index) => index === 0 || !LIST_KEYS.has(key))
+    .join('.');
+  const { state, action } = status;
+  if (typeof state === 'string') {
+    const word = state.split(/\s/)[0] ?? '';
+    // A unit's `desired` says whether its state, active or inactive, is the
+    // declared one: a oneshot service that is not started is inactive as declared.
+    const unit =
+      (word === 'active' || word === 'inactive') &&
+      typeof status.desired === 'boolean';
+    if (word === 'skipped') return [];
+    if (unit ? status.desired : APPLIED_STATES.has(word)) return [];
+    return [describeEntry(section, status)];
+  }
+  if (typeof action === 'string') {
+    return action === 'noop' || action === 'skipped'
+      ? []
+      : [describeEntry(section, status)];
+  }
+  return Object.entries(status).flatMap(([key, value]) =>
+    drift(value, [...path, key]),
+  );
 }
 
 async function checkBootstrap(
@@ -147,41 +218,30 @@ async function checkBootstrap(
   mise: string,
   report: Report,
 ): Promise<BootstrapStatus> {
-  const env = miseEnv('user', ctx.platform, ctx.env);
-  const opts = { env, cwd: ctx.platform.account.home };
-  const missing = await ctx.exec(
-    mise,
-    ['bootstrap', 'status', '--missing'],
-    opts,
-  );
-  if (missing.code !== 0) {
-    const lines = differingLines(missing.stdout);
-    const fallback = (missing.stderr.trim() || missing.stdout.trim()).split(
-      '\n',
-    );
-    // A non-zero exit that names no drift and only skips is the host's own
-    // limits; one that names nothing at all is mise's own error.
-    const named =
-      lines.length > 0 || /\sskipped\b/.test(missing.stdout) ? lines : fallback;
-    if (named.length > 0) {
-      report.failures.push({
-        check: 'bootstrap',
-        message: `mise bootstrap status --missing:\n${named
-          .map((line) => `      ${line}`)
-          .join('\n')}`,
-      });
-    }
-  }
-  const json = await ctx.exec(mise, ['bootstrap', 'status', '--json'], opts);
+  const result = await ctx.exec(mise, ['bootstrap', 'status', '--json'], {
+    env: miseEnv('user', ctx.platform, ctx.env),
+    cwd: ctx.platform.account.home,
+  });
+  let status: unknown;
   try {
-    return JSON.parse(json.stdout) as BootstrapStatus;
+    status = JSON.parse(result.stdout);
   } catch {
     report.failures.push({
       check: 'bootstrap',
-      message: 'mise bootstrap status --json did not print JSON',
+      message: `mise bootstrap status --json did not print JSON${result.stderr.trim() ? `:\n      ${result.stderr.trim()}` : ''}`,
     });
     return {};
   }
+  const lines = drift(status);
+  if (lines.length > 0) {
+    report.failures.push({
+      check: 'bootstrap',
+      message: `mise bootstrap status differs from the baseline:\n${lines
+        .map((line) => `      ${line}`)
+        .join('\n')}`,
+    });
+  }
+  return status as BootstrapStatus;
 }
 
 /** Each command a declared package or tool provides, with the realpaths that may provide it. */
@@ -417,8 +477,23 @@ async function checkResolution(
   }
 }
 
-/** A `mise activate` outside mise's managed blocks is a second one. */
-function checkSecondActivation(ctx: Context, report: Report): void {
+/**
+ * A line outside mise's managed blocks that sets PATH or loads a tool's setup
+ * changes which program a command runs; vendor installers write such lines.
+ */
+const SHELL_SETUP = /\bPATH\b|\bpath\+?=|^\s*(\.|source)\s|\beval\b/;
+
+/**
+ * Shell setup outside mise's managed blocks is a warning: a second `mise
+ * activate`, and any other line that changes PATH or loads a tool's setup. The
+ * comments, the lines of the OS's own skeleton file (`/etc/skel`) and what a
+ * user adds without such effect stay unreported.
+ */
+function checkStartupFiles(
+  ctx: Context,
+  report: Report,
+  skeletonDir: string,
+): void {
   const { home } = ctx.platform.account;
   for (const name of STARTUP_FILES) {
     let text: string;
@@ -430,22 +505,29 @@ function checkSecondActivation(ctx: Context, report: Report): void {
     let skeleton = new Set<string>();
     try {
       skeleton = new Set(
-        readFileSync(join('/etc/skel', name), 'utf8').split('\n'),
+        readFileSync(join(skeletonDir, name), 'utf8').split('\n'),
       );
     } catch {}
     let inside = false;
     text.split('\n').forEach((line, index) => {
+      const where = `~/${name}:${index + 1}`;
       if (/^# >>> mise:/.test(line)) inside = true;
       else if (/^# <<< mise:/.test(line)) inside = false;
       else if (
-        !inside &&
-        !line.trimStart().startsWith('#') &&
-        !skeleton.has(line) &&
-        /\bmise\b.*\bactivate\b/.test(line)
+        inside ||
+        line.trimStart().startsWith('#') ||
+        skeleton.has(line)
       ) {
+        return;
+      } else if (/\bmise\b.*\bactivate\b/.test(line)) {
         report.warnings.push({
           check: 'startup',
-          message: `~/${name}:${index + 1} activates mise a second time, outside its managed block`,
+          message: `${where} activates mise a second time, outside its managed block`,
+        });
+      } else if (SHELL_SETUP.test(line)) {
+        report.warnings.push({
+          check: 'startup',
+          message: `${where} sets up the shell outside mise's managed blocks: ${line.trim()}`,
         });
       }
     });
@@ -516,7 +598,7 @@ export async function check(
   const expect = await expectedCommands(ctx, mise, status);
   report.commands = expect.size;
   await checkResolution(ctx, mise, expect, report);
-  checkSecondActivation(ctx, report);
+  checkStartupFiles(ctx, report, options.skeleton ?? '/etc/skel');
   if (
     ctx.platform.os === 'linux' &&
     loadHost(home).layers?.includes('nvidia')
@@ -538,7 +620,23 @@ export async function verify(
   ctx: Context,
   options: VerifyOptions = {},
 ): Promise<number> {
-  const report = await check(ctx, options);
+  let report: Report;
+  try {
+    report = await check(ctx, options);
+  } catch (error) {
+    // A check that cannot run (mise absent) is still a report with --json.
+    if (!options.json) throw error;
+    report = {
+      commands: 0,
+      failures: [
+        {
+          check: 'error',
+          message: error instanceof Error ? error.message : String(error),
+        },
+      ],
+      warnings: [],
+    };
+  }
   const ok = report.failures.length === 0;
   if (options.json) {
     ctx.log(JSON.stringify({ ok, ...report }, null, 2));

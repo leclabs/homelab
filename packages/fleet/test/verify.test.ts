@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ExecResult } from '../src/exec';
 import { saveHost } from '../src/host';
-import { STANDARD, differingLines, verify } from '../src/verify';
+import { STANDARD, drift, verify } from '../src/verify';
 import {
   type Call,
   type TestContext,
@@ -24,7 +24,7 @@ interface World {
   ctx: TestContext;
   /** The three shells' answers, by mode; a test edits them. */
   shells: Record<'interactive' | 'login' | 'non-interactive', Shell>;
-  status: { missing: Partial<ExecResult>; json: unknown };
+  status: { json: unknown; code?: number; stderr?: string };
   /** What `dpkg -L <package>` lists. */
   dpkg: Record<string, string[]>;
   /** The other answers, by `command args` line. */
@@ -75,8 +75,11 @@ function world(): World {
       'non-interactive': shell(),
     },
     status: {
-      missing: { stdout: 'packages  apt:dash  0.5  installed\n' },
-      json: { packages: { apt: { packages: [{ package: 'dash' }] } } },
+      json: {
+        packages: {
+          apt: { packages: [{ package: 'dash', state: 'installed' }] },
+        },
+      },
     },
     dpkg: { dash: ['/.', '/bin', '/bin/sh', '/usr/share/doc/dash'] },
     other: {},
@@ -116,11 +119,13 @@ function world(): World {
       const out = probeOutput('interactive', names);
       return { stdout: `${out.join('\r\n')}\r\n`, code };
     }
-    if (call.args.join(' ') === 'bootstrap status --missing') {
-      return w.status.missing;
-    }
     if (call.args.join(' ') === 'bootstrap status --json') {
-      return { stdout: JSON.stringify(w.status.json) };
+      return {
+        stdout:
+          w.status.json === undefined ? '' : JSON.stringify(w.status.json),
+        code: w.status.code ?? 0,
+        stderr: w.status.stderr ?? '',
+      };
     }
     if (call.command === 'dpkg' && call.args[0] === '-L') {
       return { stdout: (w.dpkg[call.args[1] ?? ''] ?? []).join('\n') };
@@ -145,50 +150,128 @@ describe('fleet verify', () => {
     expect(w.ctx.logs).toEqual(['12 commands checked, 0 failures, 0 warnings']);
   });
 
-  it('runs mise bootstrap status --missing against the account, as the user layer', async () => {
+  it('reads mise bootstrap status --json against the account, as the user layer', async () => {
     const w = world();
     await verify(w.ctx);
-    const call = w.ctx.calls.find((c) => c.args.includes('--missing'));
-    expect(call?.args).toEqual(['bootstrap', 'status', '--missing']);
+    const call = w.ctx.calls.find((c) => c.args.includes('--json'));
+    expect(call?.args).toEqual(['bootstrap', 'status', '--json']);
     expect(call?.env?.MISE_CONFIG_DIR).toBe(join(w.home, '.config/mise'));
+    expect(call?.cwd).toBe(w.home);
   });
 
-  it('fails naming what mise reports missing', async () => {
+  it('fails each entry not in an applied state, naming it, and skips skipped ones', async () => {
     const w = world();
-    w.status.missing = {
-      code: 1,
-      stdout: [
-        'packages  apt:dash  0.5  installed',
-        'tools     yq@0.0.1    0.0.1  missing',
-        'Last applied 1h ago (2026-12-05T04:34:34Z) by lex with mise 2026.12.1',
-      ].join('\n'),
+    w.status.json = {
+      packages: {
+        apt: { packages: [{ package: 'dash', state: 'installed' }] },
+        snap: {
+          packages: [{ package: 'slack', state: 'skipped (snap not found)' }],
+        },
+      },
+      tools: [
+        { tool: 'yq', state: 'missing' },
+        { tool: 'node', state: 'installed' },
+      ],
+      repos: [
+        {
+          path: '/h/.local/share/zsh/fzf-tab',
+          state: 'dirty',
+          reason: 'local changes',
+        },
+        { path: '/h/.local/share/zsh/other', state: 'conflict' },
+        { path: '/h/.local/share/zsh/ok', state: 'current' },
+      ],
     };
     expect(await verify(w.ctx)).toBe(1);
-    expect(failures(w)).toMatch(/tools\s+yq@0\.0\.1\s+0\.0\.1\s+missing/);
-    expect(failures(w)).not.toMatch(/dash|Last applied/);
+    const out = failures(w);
+    expect(out).toMatch(/tools {2}yq {2}missing/);
+    expect(out).toMatch(
+      /repos {2}\/h\/\.local\/share\/zsh\/fzf-tab {2}dirty \(local changes\)/,
+    );
+    expect(out).toMatch(/repos {2}\/h\/\.local\/share\/zsh\/other {2}conflict/);
+    expect(out).not.toMatch(/slack|dash|node|ok/);
   });
 
-  it('passes when mise exits non-zero only for entries the host skips', async () => {
+  it('fails a skipped entry beside a dirty and a conflict repo naming both', async () => {
     const w = world();
-    w.status.missing = {
-      code: 1,
-      stdout: 'packages  snap:slack  skipped (snap not found)\n',
+    w.status.json = {
+      packages: {
+        snap: { packages: [{ package: 'slack', state: 'skipped' }] },
+      },
+      repos: [
+        { path: '/r/a', state: 'dirty' },
+        { path: '/r/b', state: 'conflict' },
+      ],
+    };
+    expect(await verify(w.ctx)).toBe(1);
+    expect(failures(w)).toMatch(/\/r\/a {2}dirty/);
+    expect(failures(w)).toMatch(/\/r\/b {2}conflict/);
+    expect(failures(w)).not.toMatch(/slack/);
+  });
+
+  it('fails a dotfile edit that differs, and a planned file action other than noop', async () => {
+    const w = world();
+    w.status.json = {
+      dotfiles: {
+        files: [
+          {
+            target: '~/.config/git/config',
+            state: 'differs',
+            mode: 'symlink',
+            source: 'x',
+          },
+        ],
+        edits: [{ path: '~/.zshenv', edit: 'block:path', state: 'missing' }],
+      },
+      files: [
+        { id: { kind: 'file', name: '/etc/a' }, action: 'noop' },
+        {
+          id: { kind: 'file', name: '/etc/b' },
+          path: '/etc/b',
+          action: 'write',
+        },
+      ],
+    };
+    expect(await verify(w.ctx)).toBe(1);
+    expect(failures(w)).toMatch(
+      /dotfiles {2}~\/\.config\/git\/config {2}differs/,
+    );
+    expect(failures(w)).toMatch(
+      /dotfiles {2}~\/\.zshenv {2}missing \(block:path\)/,
+    );
+    expect(failures(w)).toMatch(/files {2}\/etc\/b {2}action write/);
+    expect(failures(w)).not.toMatch(/\/etc\/a/);
+  });
+
+  it('takes a unit as applied when its state is the declared one, as mise reports in desired', async () => {
+    const w = world();
+    w.status.json = {
+      systemd: {
+        units: [
+          { name: 'fleet-update', state: 'inactive', desired: true },
+          { name: 'fleet-update-daily', state: 'active', desired: true },
+        ],
+      },
     };
     expect(await verify(w.ctx)).toBe(0);
+    w.status.json = {
+      systemd: {
+        units: [
+          { name: 'fleet-update-daily', state: 'inactive', desired: false },
+          { name: 'fleet-update-gone', state: 'active', desired: false },
+        ],
+      },
+    };
+    expect(await verify(w.ctx)).toBe(1);
+    expect(failures(w)).toMatch(/fleet-update-daily {2}inactive/);
+    expect(failures(w)).toMatch(/fleet-update-gone {2}active/);
   });
 
-  it('fails with what mise said when it exits non-zero naming no line', async () => {
+  it('fails when mise bootstrap status prints no JSON, with what mise said', async () => {
     const w = world();
-    w.status.missing = { code: 2, stderr: 'mise ERROR boom' };
+    w.status = { json: undefined, code: 1, stderr: 'mise ERROR boom' };
     expect(await verify(w.ctx)).toBe(1);
-    expect(failures(w)).toMatch(/boom/);
-  });
-
-  it('fails when mise bootstrap status prints no JSON', async () => {
-    const w = world();
-    w.status.json = undefined;
-    expect(await verify(w.ctx)).toBe(1);
-    expect(failures(w)).toMatch(/did not print JSON/);
+    expect(failures(w)).toMatch(/did not print JSON[\s\S]*boom/);
   });
 
   it('names a declared package whose command is gone from every shell', async () => {
@@ -397,6 +480,54 @@ describe('fleet verify', () => {
     expect(warnings(w).split('\n')).toHaveLength(1);
   });
 
+  describe('shell setup outside the managed blocks', () => {
+    const rustup = '. "$HOME/.cargo/env"';
+
+    it('warns of a line that loads a tool setup, such as rustup in .profile', async () => {
+      const w = world();
+      writeFileSync(
+        join(w.home, '.profile'),
+        ['# mine', 'alias g=git', rustup, 'export PATH="$HOME/bin:$PATH"'].join(
+          '\n',
+        ),
+      );
+      expect(await verify(w.ctx)).toBe(0);
+      expect(warnings(w)).toContain(
+        `~/.profile:3 sets up the shell outside mise's managed blocks: ${rustup}`,
+      );
+      expect(warnings(w)).toMatch(/~\/\.profile:4 sets up the shell/);
+      expect(warnings(w)).not.toMatch(/alias g=git|# mine/);
+    });
+
+    it('does not warn of a line inside a managed block', async () => {
+      const w = world();
+      writeFileSync(
+        join(w.home, '.zshenv'),
+        [
+          '# >>> mise:path >>>',
+          'path=("$HOME/.local/bin" $path)',
+          '# <<< mise:path <<<',
+        ].join('\n'),
+      );
+      expect(await verify(w.ctx)).toBe(0);
+      expect(w.ctx.logs).toEqual([
+        '12 commands checked, 0 failures, 0 warnings',
+      ]);
+    });
+
+    it('does not warn of a line the OS skeleton file has', async () => {
+      const w = world();
+      const skeleton = join(w.home, 'skel');
+      mkdirSync(skeleton);
+      const shipped = 'export PATH="$HOME/bin:$PATH"';
+      writeFileSync(join(skeleton, '.profile'), `${shipped}\n`);
+      writeFileSync(join(w.home, '.profile'), `${shipped}\n${rustup}\n`);
+      expect(await verify(w.ctx, { skeleton })).toBe(0);
+      expect(warnings(w)).not.toContain(shipped);
+      expect(warnings(w)).toMatch(/~\/\.profile:2 /);
+    });
+  });
+
   describe('the nvidia layer', () => {
     const DRIVER = 'nvidia-driver-580';
 
@@ -494,6 +625,30 @@ describe('fleet verify', () => {
       ]);
     });
 
+    it('reports a check that cannot run as a failure on stdout, exit 1', async () => {
+      const w = world();
+      w.ctx.env.PATH = join(w.home, 'nowhere');
+      expect(await verify(w.ctx, { json: true })).toBe(1);
+      expect(w.ctx.logs).toHaveLength(1);
+      expect(JSON.parse(w.ctx.logs[0] ?? '')).toEqual({
+        ok: false,
+        commands: 0,
+        failures: [
+          {
+            check: 'error',
+            message: expect.stringMatching(/mise is not installed/),
+          },
+        ],
+        warnings: [],
+      });
+    });
+
+    it('lets the error through without --json, for the command to print', async () => {
+      const w = world();
+      w.ctx.env.PATH = join(w.home, 'nowhere');
+      await expect(verify(w.ctx)).rejects.toThrow(/mise is not installed/);
+    });
+
     it('says ok when every check passes', async () => {
       const w = world();
       expect(await verify(w.ctx, { json: true })).toBe(0);
@@ -507,16 +662,16 @@ describe('fleet verify', () => {
   });
 });
 
-describe('the lines mise reports as differing', () => {
-  it('keeps the entries that differ, not the applied or skipped ones', () => {
-    const output = [
-      'packages  apt:cowsay         missing',
-      'packages  apt:dash           0.5   installed',
-      'packages  brew:ripgrep       skipped (only available on arm64 macos)',
-      'Last applied 1h ago by lex with mise 2026.12.1, no resource counts',
-    ].join('\n');
-    expect(differingLines(output)).toEqual([
-      'packages  apt:cowsay         missing',
-    ]);
+describe('drift in a status report', () => {
+  it('is empty for entries in an applied state', () => {
+    expect(
+      drift({
+        tools: [{ tool: 'a', state: 'installed' }],
+        login_shell: { state: 'set' },
+        repos: [{ path: '/r', state: 'current' }],
+        files: [{ id: { name: '/f' }, action: 'noop' }],
+        last_applied: { schema: 1 },
+      }),
+    ).toEqual([]);
   });
 });

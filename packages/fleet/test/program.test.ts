@@ -24,8 +24,12 @@ describe('the fleet command', () => {
     writeFileSync(join(bin, 'mise'), '');
     const ctx = testContext(home, {
       answer: (call) =>
-        call.args.includes('--missing')
-          ? { code: 1, stdout: 'tools  yq@0.0.1  0.0.1  missing\n' }
+        call.args.includes('--json')
+          ? {
+              stdout: JSON.stringify({
+                tools: [{ tool: 'yq', state: 'missing' }],
+              }),
+            }
           : {},
     });
     ctx.env.PATH = bin;
@@ -37,7 +41,7 @@ describe('the fleet command', () => {
     expect(codes).toEqual([1]);
     const report = JSON.parse(ctx.logs[0] ?? '');
     expect(report.ok).toBe(false);
-    expect(JSON.stringify(report.failures)).toContain('yq@0.0.1');
+    expect(JSON.stringify(report.failures)).toContain('yq');
   });
 
   it('config set then get round-trips a value', async () => {
