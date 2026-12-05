@@ -5,9 +5,14 @@
 #   test/container.sh              the user layer, as a user with no sudo, and the
 #                                  machine layer planned
 #   test/container.sh --systemd    the same in a container that boots systemd, so
-#                                  the self-update timer is installed too
+#                                  the self-update timer is installed too; then
+#                                  the machine layer as root without docker, and
+#                                  `fleet verify` passes until a declared tool is
+#                                  removed
 #   test/container.sh --machine    the machine layer with docker, as a user with
-#                                  sudo: `fleet apply --machine` asks sudo itself
+#                                  sudo: `fleet apply --machine` asks sudo itself;
+#                                  then the user layer, and `fleet verify` passes
+#                                  until a declared tool is removed
 #
 # Both user-layer runs start with a git config of the user's own in the way, and
 # check it is replaced and saved. PODMAN overrides the podman command.
@@ -112,6 +117,42 @@ after="$(find "$HOME/.config/mise" | sort | xargs ls -ld --time-style=+%s)"
 echo "container test passed"
 EOF
 
+# The machine layer as root, without docker, so the systemd container holds the
+# whole baseline.
+cat >"$work/machine-root.sh" <<'EOF'
+set -eu
+export HOME=/home/ubuntu
+node="$(ls "$HOME"/.local/share/mise/installs/node/*/bin/node | head -n 1)"
+fleet="$(ls "$HOME"/.local/share/fleet/source/lib/node_modules/@leclabs/fleet/dist/fleet.js)"
+cd "$HOME"
+# The docker layer is left out: dockerd starts only in the --machine container,
+# which is privileged and has its own /var/lib/docker volume.
+runuser -u ubuntu -- "$node" "$fleet" config set layers
+SUDO_USER=ubuntu "$node" "$fleet" apply --machine
+# The user layer again: it links bat and fd, and installs the flatpak apps,
+# once the machine layer has installed their programs.
+runuser -u ubuntu -- "$node" "$fleet" apply
+EOF
+
+# The acceptance check, as the user, once both layers are applied.
+cat >"$work/verify.sh" <<'EOF'
+. /src/common.sh
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+
+fleet verify || fail "fleet verify fails on a host with both layers applied"
+fleet verify --json | grep -q '"ok": true' || fail "fleet verify --json does not say ok"
+
+# A declared tool removed: verify fails and names it.
+mise uninstall --all yq >/dev/null
+if fleet verify >/tmp/verify.txt; then
+  cat /tmp/verify.txt
+  fail "fleet verify passes without yq"
+fi
+cat /tmp/verify.txt
+grep -q 'yq' /tmp/verify.txt || fail "fleet verify does not name yq"
+echo "container test passed"
+EOF
+
 # The machine layer with docker, as a user with sudo.
 cat >"$work/machine.sh" <<'EOF'
 . /src/common.sh
@@ -123,7 +164,10 @@ fleet apply --machine
 dpkg -s docker-ce >/dev/null 2>&1 || fail "docker-ce is not installed"
 id -nG ubuntu | tr ' ' '\n' | grep -qx docker || fail "ubuntu is not in the docker group"
 grep -q '"log-driver": "local"' /etc/docker/daemon.json || fail "daemon.json does not set the local log driver"
-echo "container test passed"
+
+# The user layer again: it links bat and fd, and installs the flatpak apps, once
+# the machine layer has installed their programs.
+fleet apply
 EOF
 
 run_user() {
@@ -159,7 +203,14 @@ EOF
     fi
     $podman exec "$name" loginctl enable-linger ubuntu
     $podman exec "$name" sh -c 'while [ ! -S /run/user/1000/bus ]; do sleep 1; done'
-    if [ "$mode" = --machine ]; then run_user machine.sh; else run_user user.sh; fi
+    if [ "$mode" = --machine ]; then
+      run_user machine.sh
+      run_user verify.sh
+    else
+      run_user user.sh
+      $podman exec "$name" sh /src/machine-root.sh
+      run_user verify.sh
+    fi
     ;;
   *)
     echo "usage: test/container.sh [--systemd | --machine]" >&2

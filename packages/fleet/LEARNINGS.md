@@ -2,8 +2,8 @@
 
 Each entry is a standing rule and the evidence behind it. The entries come from
 the fleet this package grew out of, with its hosts left unnamed. `fleet verify`
-is the acceptance check, built by a later task; where an entry names its check,
-the check is to hold that rule.
+is the acceptance check; where an entry names its check, the check holds that
+rule.
 
 ## Installing
 
@@ -16,19 +16,22 @@ copy its own installer put under `~/.atuin`; once the kit's copy migrated the
 history database and was removed, Up ran the stale copy against the newer
 database and failed with `migration ... missing in the resolved migrations`.
 `fleet verify` enforces the rule: every command must resolve to its declared
-channel, and other copies are reported.
+channel, and other copies are reported as warnings.
 
 ### Shell hooks live only in managed blocks
 
 Vendor installers append PATH exports and init hooks to `~/.zshrc`, `~/.bashrc`
 and `~/.profile` under their own markers, and those lines outlive the tool. The
 fleet writes shell configuration only through mise's managed blocks, an
-installer that writes shell config is not used, and `fleet verify` reports each
-line outside the blocks that changes PATH or loads a tool's setup, except the
-lines the OS's own skeleton files ship (`/etc/skel` on Ubuntu). On one host,
-rustup's `. "$HOME/.cargo/env"` stood in `~/.zshenv`, `~/.profile` and
-`~/.bashrc`, left by an install that predates the fleet, while the check
-looked only for a second mise activation and passed.
+installer that writes shell config is not used, and `fleet verify` warns of each
+line outside the blocks that changes PATH or loads a tool's setup, a second
+`mise activate` included, except the lines the OS's own skeleton files ship
+(`/etc/skel` on Ubuntu). On one host, rustup's `. "$HOME/.cargo/env"` stood in
+`~/.zshenv`, `~/.profile` and `~/.bashrc`, left by an install that predates the
+fleet, while the check looked only for a second mise activation and passed; that
+line now warns, and what it puts on PATH also shows as a second copy of a
+declared tool, which verify warns of, or as a command that resolves elsewhere,
+which it fails.
 
 ### mise owns /opt/homebrew without Homebrew
 
@@ -36,8 +39,8 @@ mise's `brew` and `brew-cask` managers download bottles and casks from
 Homebrew's API and install them into `/opt/homebrew` themselves; mise never
 runs `brew`. The two still share the prefix: Homebrew upgrades formulae mise
 installed, and mise leaves casks Homebrew installed to Homebrew. A host that
-keeps Homebrew therefore has two updaters, which is why `fleet verify` reports
-Homebrew's presence and any cask Homebrew manages.
+keeps Homebrew therefore has two updaters; `fleet verify` does not check for
+either.
 
 ### A Homebrew prefix has one owner
 
@@ -246,9 +249,10 @@ package depending on 620 ("Transition the 615 driver packages to 620",
 LP: #2174661, in `nvidia-driver-615-open`'s changelog), and the next full
 upgrade loaded 620 while the declaration, this file and `fleet verify` still
 read 615 and the check passed. A run now installs what `ubuntu-drivers list
---recommended` names, asking for sudo only when something is missing, and
-`fleet verify` fails when the recommended driver is missing or another version
-of the module is loaded, which a reboot after a branch change resolves.
+--recommended` names, asking for sudo only when something is missing, and,
+on a host with the nvidia layer, `fleet verify` fails when the recommended
+driver is missing or another version of the module is loaded, which a reboot
+after a branch change resolves.
 
 ## Shells
 
@@ -304,8 +308,7 @@ draws what it draws. An emoji that needs the U+FE0F variation selector is one
 cell by the table and two as drawn, so the rule overruns by a cell (🖥️ and 🌫️
 did). Each host emoji must have East_Asian_Width W or F and no VS16, so
 host.toml accepts an icon only when it is one code point with emoji
-presentation (`\p{Emoji_Presentation}`), and `fleet verify` is to check the
-deployed prompt.
+presentation (`\p{Emoji_Presentation}`).
 
 ### Ghostty draws the prompt's Nerd Font symbols itself
 

@@ -79,10 +79,11 @@ export function buildProgram(
   program
     .command('verify')
     .description(
-      'check that the host matches the baseline (not yet implemented)',
+      'check that the host matches the baseline; exits 1 naming each failure',
     )
-    .action(async () => {
-      exit(verify(await context()));
+    .option('--json', 'print the report as JSON')
+    .action(async (options) => {
+      exit(await verify(await context(), options));
     });
 
   return program;

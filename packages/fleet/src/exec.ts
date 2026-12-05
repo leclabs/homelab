@@ -8,6 +8,8 @@ export interface ExecResult {
 
 export interface ExecOptions {
   env?: NodeJS.ProcessEnv;
+  /** The directory the program starts in; this process's own by default. */
+  cwd?: string;
   /** Share this process's terminal with the child instead of capturing it. */
   inherit?: boolean;
 }
@@ -23,6 +25,7 @@ export const nodeExec: Exec = (command, args, options = {}) =>
   new Promise((resolve) => {
     const child = spawn(command, args, {
       env: options.env ?? process.env,
+      cwd: options.cwd,
       stdio: options.inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
