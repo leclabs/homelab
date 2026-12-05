@@ -32,7 +32,15 @@ async function handlePing(request: Request, env: Env): Promise<Response> {
   if (!JOBS.some((j) => j.name === job)) {
     return new Response('unknown job', { status: 404 });
   }
-  await env.STATE.put(pingKey(job), String(Date.now()));
+  // The heartbeat is the signed timestamp, so it can only move forward to a
+  // time a job signed, never to when a request arrived.
+  const signedAt = String(
+    Number(request.headers.get('x-ping-timestamp')) * 1000,
+  );
+  const last = Number(await env.STATE.get(pingKey(job)));
+  if (!(last >= Number(signedAt))) {
+    await env.STATE.put(pingKey(job), signedAt);
+  }
   return new Response(null, { status: 204 });
 }
 

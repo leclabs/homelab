@@ -60,6 +60,32 @@ describe('POST /ping/<job>', () => {
     expect(Number(w.env.STATE.data.get('ping:backup'))).toBeGreaterThan(0);
   });
 
+  it('records the signed timestamp as the heartbeat, not the arrival time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const signedAt = Math.floor(Date.now() / 1000);
+      const headers = await signed(w, 'backup');
+      vi.setSystemTime(Date.now() + 120_000);
+      expect((await ping(w, 'backup', headers)).status).toBe(204);
+      expect(w.env.STATE.data.get('ping:backup')).toBe(String(signedAt * 1000));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not move the heartbeat on a replay, nor back to an older signed time', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const sign1 = async (ts: number) => ({
+      'x-ping-timestamp': String(ts),
+      'x-ping-signature': await sign(w.pair.privateKey, 'backup', String(ts)),
+    });
+    const newer = await sign1(now);
+    expect((await ping(w, 'backup', newer)).status).toBe(204);
+    expect((await ping(w, 'backup', newer)).status).toBe(401);
+    expect((await ping(w, 'backup', await sign1(now - 60))).status).toBe(204);
+    expect(w.env.STATE.data.get('ping:backup')).toBe(String(now * 1000));
+  });
+
   it('answers 401 to an unsigned ping and records nothing', async () => {
     const res = await ping(w, 'backup', {});
     expect(res.status).toBe(401);

@@ -31,7 +31,7 @@ is sent before the new state is written, so a refused send is found again at
 the next tick and the cron invocation fails visibly.
 
 State is in the KV namespace `STATE`: `check:<name>` and `job:<name>` (status,
-failure count, since when), `ping:<job>` (the last heartbeat, epoch ms) and
+failure count, since when), `ping:<job>` (the last heartbeat, the signed timestamp in epoch ms) and
 `replay:<job>:<timestamp>` (a used heartbeat, expiring after 11 minutes). A
 state is written only when it changes.
 
