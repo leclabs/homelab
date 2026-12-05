@@ -7,6 +7,6 @@ export default defineConfig({
   format: ['esm'],
   target: 'node22',
   clean: true,
-  sourcemap: true,
+  sourcemap: false,
   banner: { js: '#!/usr/bin/env node' },
 });
