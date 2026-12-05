@@ -7,5 +7,12 @@ those hosts run, internal and public.
 - Decisions: [`design/decisions/`](design/decisions/)
 - Work: Linear, team LecLabs (`LEX`), project "homelab launch"
 
-The workspace, the fleet tool and the stacks arrive with the project's first
-issues.
+The fleet tool and the stacks arrive with the project's first issues.
+
+## Working here
+
+The toolchain is pinned by `package.json` (`devEngines`) and installed by
+`mise install`; then `pnpm install`.
+
+- `pnpm check` runs build, lint, typecheck and test; CI runs the same.
+- `mise tasks` lists the deploy tasks, each described there.

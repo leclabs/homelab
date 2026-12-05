@@ -7,7 +7,7 @@ Decided 2026-12-04.
 - `mise run backup`: `pg_dump -Fc` of each PostgreSQL into
   `/srv/backup/dumps/`, then a restic backup of `/srv` without the live
   `*/postgres` directories; retention 7 daily, 4 weekly, 12 monthly; `restic
-  check` on Sundays.
+check` on Sundays.
 - A nightly systemd user timer runs it; lingering lets it run with no one
   logged in.
 - The restic password is kept in lex's password manager too.

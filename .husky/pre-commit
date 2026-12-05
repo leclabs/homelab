@@ -1,0 +1,14 @@
+pnpm exec biome check --staged --no-errors-on-unmatched
+
+# Markdown is biome-ignored; Prettier owns it (proseWrap:preserve +
+# embeddedLanguageFormatting:off — see .prettierrc). Gate staged markdown at
+# Prettier's fixpoint so format-on-save never produces a spurious diff. --check
+# fails loud if a file drifts; Prettier honours .prettierignore. No staged
+# markdown -> the guard is a no-op.
+#
+# Skip symlinks: Prettier refuses to format symbolic links, and a link's content
+# is its target, which is checked in its own right. -f keeps only regular files.
+STAGED_MD=$(git diff --cached --name-only --diff-filter=ACM -- '*.md' | while IFS= read -r f; do [ -f "$f" ] && [ ! -L "$f" ] && printf '%s\n' "$f"; done)
+if [ -n "$STAGED_MD" ]; then
+  echo "$STAGED_MD" | xargs pnpm exec prettier --check
+fi

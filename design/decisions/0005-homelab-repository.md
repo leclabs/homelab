@@ -11,9 +11,11 @@ Decided 2026-12-04.
   image), `design/`. The Obsidian vault holds documentation only.
 - Every image is pinned `name:tag@sha256:digest`; base images in Dockerfiles
   too.
-- Deploy is `mise run up <stack>` on the stack host: pull, decrypt the stack's
-  secrets into the process (0006), `docker compose up -d --build`. The version
-  is the commit on `main`; rollback is checking out an earlier one.
+- Deploy is `mise run up <stack>` on the stack host, against the checkout as
+  it stands: it decrypts the stack's secrets into the process (0006) and runs
+  `docker compose up -d --build`. The operator pulls `main` first; rollback is
+  checking out an earlier commit and running `up` again. `up` never pulls, so a
+  rollback holds.
 - No image registry: the stack host builds from its clone. GHCR comes in when
   a second host runs stacks or builds get heavy; public images need no pull
   credential.

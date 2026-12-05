@@ -1,0 +1,41 @@
+{
+  "name": "@homelab/workspace",
+  "version": "0.0.0",
+  "private": true,
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^26.x",
+      "onFail": "error"
+    },
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12.x",
+      "onFail": "error"
+    }
+  },
+  "description": "The homelab workspace root. Private and unpublished.",
+  "type": "module",
+  "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write . && prettier --write \"**/*.md\"",
+    "typecheck": "turbo run typecheck",
+    "typecheck:test": "turbo run typecheck:test",
+    "changeset": "changeset",
+    "prepare": "husky",
+    "check": "pnpm build && pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@changesets/cli": "^2.31.1",
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
+    "husky": "^9.1.7",
+    "prettier": "^3.9.9",
+    "turbo": "^2.11.5",
+    "typescript": "^5.9.3"
+  }
+}
