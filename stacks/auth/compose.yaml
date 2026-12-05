@@ -22,8 +22,11 @@ x-authentik: &authentik
     AUTHENTIK_SECRET_KEY:
     # Renovate tracks the version (design/decisions/0005).
     AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+    # Read by blueprints/oidc-test.yaml with !Env; one such variable per client.
+    OIDC_TEST_CLIENT_SECRET:
   volumes:
     - /srv/auth/media:/data/media
+    - ./blueprints:/blueprints/custom:ro
   healthcheck:
     test: [CMD, ak, healthcheck]
     interval: 30s
