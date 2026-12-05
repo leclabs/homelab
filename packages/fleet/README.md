@@ -33,10 +33,13 @@ curl -fsSL <url> | sh -s -- --icon 🔥 --layers docker
 
 mise's npm backend has two guards, and both apply to fleet:
 
-- A package name first published under 30 days ago (`minimumPackageAge`, 43200
-  minutes) is refused unless the tool entry sets `allow_low_downloads = true`.
-  `install.sh` sets it, and the global config keeps it, so `fleet update`
-  (`mise upgrade`) keeps it too.
+- mise's reputation check for npm packages refuses a package with fewer weekly
+  downloads than `lowDownloadThreshold` (1000 by default), a name similar to a
+  popular package, or a newly registered name (under 30 days, as measured),
+  unless the tool entry sets `allow_low_downloads = true`. `install.sh` sets it,
+  and the global config keeps it, so `fleet update` (`mise upgrade`) keeps it
+  too. It is a permanent setting for fleet, not a 30-day one: a small package
+  stays under the download threshold.
 - Each version is hidden for 24 hours after it is published
   (`minimum_release_age`). The delay is kept on purpose: a release reaches
   hosts a day later, so a bad release can be pulled first. `FLEET_VERSION=<version>`
