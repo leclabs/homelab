@@ -17,4 +17,6 @@ ingress:
     service: http://placeholder:80
   - hostname: www.bozwell.ai
     service: http://placeholder:80
+  - hostname: oidc.leclabs.ai
+    service: http://server:9000
   - service: http_status:404
