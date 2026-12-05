@@ -259,9 +259,9 @@ describe('fleet apply --machine', () => {
       platform: platformAt(home, { euid: 0, user: 'ada', group: 'ada' }),
       env: { SUDO_USER: 'ada', PATH: '/usr/bin' },
     });
-    installFakeMise(ctx, home);
+    const mise = installFakeMise(ctx, home);
     expect(await apply(ctx, { machine: true })).toBe(0);
-    const [call] = ctx.calls;
+    const call = ctx.calls.find((c) => c.command === mise);
     expect(call?.args).toEqual([
       'bootstrap',
       '--yes',
@@ -291,9 +291,9 @@ describe('fleet apply --machine', () => {
   it('upgrades packages when the operator asks', async () => {
     const home = tempHome();
     const ctx = testContext(home, { platform: platformAt(home, { euid: 0 }) });
-    installFakeMise(ctx, home);
+    const mise = installFakeMise(ctx, home);
     await apply(ctx, { machine: true, upgrade: true });
-    expect(ctx.calls[0]?.args).toEqual([
+    expect(ctx.calls.find((c) => c.command === mise)?.args).toEqual([
       'bootstrap',
       '--yes',
       '--only',
@@ -308,7 +308,121 @@ describe('fleet apply --machine', () => {
     const ctx = testContext(home, { platform: platformAt(home, { euid: 0 }) });
     installFakeMise(ctx, home);
     await apply(ctx, { machine: true });
-    expect(ctx.calls).toHaveLength(1);
+    expect(ctx.calls.filter((c) => c.command !== 'getent')).toHaveLength(1);
+  });
+});
+
+describe('fleet apply --machine, the groups mise would fail on', () => {
+  const root = (home: string, os: 'linux' | 'macos' = 'linux') =>
+    platformAt(home, { os, euid: 0, user: 'ada', group: 'ada' });
+  /** getent answers 2 (not found) for the groups named, 0 for the rest. */
+  const absent =
+    (...names: string[]) =>
+    (call: { command: string; args: string[] }) =>
+      call.command === 'getent' && names.includes(call.args[1] ?? '')
+        ? { code: 2 }
+        : {};
+
+  it('creates a declared group the host lacks before mise runs, a system group with --system', async () => {
+    const home = tempHome();
+    saveHost(home, { layers: ['docker'] });
+    const ctx = testContext(home, {
+      platform: root(home),
+      env: { SUDO_USER: 'ada' },
+      answer: absent('docker'),
+    });
+    const mise = installFakeMise(ctx, home);
+
+    expect(await apply(ctx, { machine: true })).toBe(0);
+
+    const commands = ctx.calls.map((c) => [c.command, ...c.args].join(' '));
+    expect(commands).toEqual([
+      'getent group docker',
+      'groupadd --system docker',
+      expect.stringMatching(new RegExp(`^${mise} bootstrap `)),
+    ]);
+    expect(ctx.logs).toContain('created system group docker');
+  });
+
+  it('creates nothing when every declared group exists', async () => {
+    const home = tempHome();
+    saveHost(home, { layers: ['docker'] });
+    const ctx = testContext(home, { platform: root(home) });
+    installFakeMise(ctx, home);
+    expect(await apply(ctx, { machine: true })).toBe(0);
+    // docker is declared twice, as a group and in the user's groups, and asked once.
+    expect(ctx.calls.map((c) => c.command)).toEqual([
+      'getent',
+      expect.stringContaining('mise'),
+    ]);
+    expect(ctx.calls.some((c) => c.command === 'groupadd')).toBe(false);
+  });
+
+  it('reports the missing group on a dry run and creates nothing', async () => {
+    const home = tempHome();
+    saveHost(home, { layers: ['docker'] });
+    const ctx = testContext(home, {
+      platform: root(home),
+      answer: absent('docker'),
+    });
+    installFakeMise(ctx, home);
+    expect(await apply(ctx, { machine: true, dryRun: true })).toBe(0);
+    expect(ctx.calls.some((c) => c.command === 'groupadd')).toBe(false);
+    expect(ctx.logs).toContain('would create system group docker');
+    // mise still plans against what it would read.
+    expect(ctx.calls.at(-1)?.args).toContain('--dry-run');
+  });
+
+  it('says why a dry run mise fails while a declared group is missing', async () => {
+    const home = tempHome();
+    saveHost(home, { layers: ['docker'] });
+    const ctx = testContext(home, {
+      platform: root(home),
+      answer: (call) =>
+        call.command === 'getent' ? absent('docker')(call) : { code: 1 },
+    });
+    installFakeMise(ctx, home);
+    expect(await apply(ctx, { machine: true, dryRun: true })).toBe(1);
+    expect(ctx.warnings.join('\n')).toMatch(/declared group is missing/);
+  });
+
+  it('does not look for groups in the user layer', async () => {
+    const home = tempHome();
+    saveHost(home, { layers: ['docker'] });
+    const ctx = testContext(home, { answer: absent('docker') });
+    installFakeMise(ctx, home);
+    await apply(ctx);
+    expect(ctx.calls.map((c) => c.command)).not.toContain('getent');
+  });
+
+  it('leaves macOS alone: no lookup, no groupadd', async () => {
+    const home = tempHome();
+    const ctx = testContext(home, {
+      platform: root(home, 'macos'),
+      answer: (call) => (call.command === 'getent' ? { code: 2 } : {}),
+    });
+    installFakeMise(ctx, home);
+    expect(await apply(ctx, { machine: true })).toBe(0);
+    expect(ctx.calls.map((c) => c.command)).toEqual([
+      expect.stringContaining('mise'),
+    ]);
+  });
+
+  it('stops before mise when groupadd fails', async () => {
+    const home = tempHome();
+    saveHost(home, { layers: ['docker'] });
+    const ctx = testContext(home, {
+      platform: root(home),
+      answer: (call) =>
+        call.command === 'groupadd'
+          ? { code: 10, stderr: "groupadd: can't lock group file\n" }
+          : absent('docker')(call),
+    });
+    const mise = installFakeMise(ctx, home);
+    await expect(apply(ctx, { machine: true })).rejects.toThrow(
+      /groupadd --system docker failed.*lock/,
+    );
+    expect(ctx.calls.some((c) => c.command === mise)).toBe(false);
   });
 });
 

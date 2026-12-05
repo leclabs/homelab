@@ -10,9 +10,13 @@
 #                                  `fleet verify` passes until a declared tool is
 #                                  removed
 #   test/container.sh --machine    the machine layer with docker, as a user with
-#                                  sudo: `fleet apply --machine` asks sudo itself;
-#                                  then the user layer, and `fleet verify` passes
-#                                  until a declared tool is removed
+#                                  sudo, on a host whose NSS resolves groups through
+#                                  systemd and sss (`group: files systemd sss`, as on
+#                                  a managed desktop) with no `docker` group yet:
+#                                  `fleet apply --machine` asks sudo itself and
+#                                  creates the group mise would fail on; then the
+#                                  user layer, and `fleet verify` passes until a
+#                                  declared tool is removed
 #
 # Both user-layer runs start with a git config of the user's own in the way, and
 # check it is replaced and saved. PODMAN overrides the podman command.
@@ -159,8 +163,14 @@ cat >"$work/machine.sh" <<'EOF'
 FLEET_SOURCE=/src/fleet.tgz sh /src/install.sh --icon 🔥 --layers docker
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 
+# A host like a managed desktop: groups resolve through systemd and sss, and
+# docker's group does not exist until the package creates it.
+grep -qx 'group:          files systemd sss' /etc/nsswitch.conf || fail "nsswitch.conf has no systemd and sss group sources"
+getent group docker >/dev/null && fail "the docker group exists before the machine layer"
+
 fleet apply --machine
 
+getent group docker >/dev/null || fail "the docker group does not exist"
 dpkg -s docker-ce >/dev/null 2>&1 || fail "docker-ce is not installed"
 id -nG ubuntu | tr ' ' '\n' | grep -qx docker || fail "ubuntu is not in the docker group"
 grep -q '"log-driver": "local"' /etc/docker/daemon.json || fail "daemon.json does not set the local log driver"
@@ -187,14 +197,28 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
 EOF
-    $podman build -q -t fleet-container-systemd "$work" >/dev/null
+    image="fleet-container-systemd"
+    if [ "$mode" = --machine ]; then
+      # A managed desktop's NSS: groups come from files, then systemd
+      # (libnss-systemd), then sssd (libnss-sss, with no sssd running). mise
+      # 2026.12 fails `bootstrap` with ENOENT on a declared group that does not
+      # exist while `group:` lists sss (systemd alone is not enough); see
+      # upstream/mise-missing-group-enoent.md.
+      cat >>"$work/Containerfile" <<'NSS'
+RUN apt-get install -y -qq --no-install-recommends libnss-systemd libnss-sss >/dev/null \
+ && sed -i 's/^group:.*/group:          files systemd sss/' /etc/nsswitch.conf \
+ && grep -qx 'group:          files systemd sss' /etc/nsswitch.conf
+NSS
+      image="fleet-container-machine"
+    fi
+    $podman build -q -t "$image" "$work" >/dev/null
     # dockerd must start for `fleet apply --machine` to finish: the machine
     # container is privileged, with its own volume under /var/lib/docker, which
     # overlayfs cannot sit on top of the container's own overlay.
     extra=""
     [ "$mode" = --machine ] && extra="--privileged -v $name-docker:/var/lib/docker"
     # shellcheck disable=SC2086
-    $podman run -d --name "$name" --systemd=always $extra -v "$work:/src:ro" fleet-container-systemd >/dev/null
+    $podman run -d --name "$name" --systemd=always $extra -v "$work:/src:ro" "$image" >/dev/null
     $podman exec "$name" systemctl is-system-running --wait >/dev/null || true
     if [ "$mode" = --machine ]; then
       $podman exec "$name" sh /src/root.sh sudo
