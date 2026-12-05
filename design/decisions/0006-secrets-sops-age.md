@@ -16,8 +16,11 @@ Decided 2026-12-04, amended 2026-12-05.
 - Guards: `.gitignore` covers `*.env`, `.env.*`, `.envrc` and decrypted copies
   (`*.dec`, `*.dec.*`, `*.decrypted*`), with `*.sops.env` kept; a pre-commit
   hook rejects a `*.sops.*` file without a `sops:` block; CI runs gitleaks.
-- A leaked private key means revoking and re-issuing every secret it could
-  open, then `sops updatekeys` without it: published history is immutable.
+- A leaked private key: remove its recipient, then on each secrets file
+  `sops updatekeys` and `sops rotate -i` (a new data key; `updatekeys` alone
+  keeps the old one, which the leaked key still opens from published history),
+  then revoke every secret it could open at its source and write the re-issued
+  values. Published history is immutable, so revoking is what protects.
 - Images hold no secrets.
 
 Why: git alone rebuilds a stack host, and the repository stays public.
