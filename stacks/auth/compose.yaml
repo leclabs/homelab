@@ -95,8 +95,9 @@ services:
     command: server
     environment:
       <<: *authentik-environment
-      # cloudflared's address on edge, so client IPs come from its headers.
-      AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS: 172.18.0.0/16
+      # cloudflared's address on edge (stacks/edge), so client IPs come from its
+      # headers.
+      AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS: 10.203.0.2/32
     networks:
       - edge
       - auth

@@ -23,13 +23,9 @@ and the worker has no Docker socket: there are no outposts, an app without
 OIDC sits behind Cloudflare Access. Redis is not needed, and with no SMTP an
 invitation is shared as its link.
 
-`AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS` is the subnet of `edge`
-(`172.18.0.0/16`), so `server` takes client IPs from cloudflared's headers. If
-`edge` is ever recreated with another subnet, change it to the output of:
-
-```sh
-docker network inspect edge --format '{{(index .IPAM.Config 0).Subnet}}'
-```
+`AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS` is cloudflared's address on `edge`
+(`10.203.0.2/32`, fixed by `stacks/edge` on the subnet `mise run up` creates), so
+`server` takes client IPs from cloudflared's headers and from no other peer.
 
 ## State
 
