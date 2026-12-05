@@ -21,12 +21,18 @@ restic() {
 }
 
 # One line per PostgreSQL: dump <name> <container> <user> <database>. The dump
-# is custom-format and lands as <name>.dump; a failed dump leaves the previous
-# one in place.
+# is custom-format and lands as <name>.dump. A failed dump keeps the previous
+# one, is named in `failed` and fails the run at its end, after the backup of
+# /srv with the last good dump.
+failed=
 dump() {
   name=$1 container=$2 user=$3 database=$4
-  docker exec "$container" pg_dump -Fc -U "$user" "$database" >"$dumps/$name.dump.new"
-  mv "$dumps/$name.dump.new" "$dumps/$name.dump"
+  if docker exec "$container" pg_dump -Fc -U "$user" "$database" >"$dumps/$name.dump.new"; then
+    mv "$dumps/$name.dump.new" "$dumps/$name.dump"
+  else
+    rm -f "$dumps/$name.dump.new"
+    failed="$failed $name"
+  fi
 }
 
 DUMPS_OWNER="$(id -u):$(id -g)" docker compose -f "$compose" run --rm -T init
@@ -46,6 +52,11 @@ restic backup /srv --exclude '/srv/*/postgres'
 restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
 if [ "$(date +%u)" = 7 ]; then
   restic check
+fi
+
+if [ -n "$failed" ]; then
+  echo "error: pg_dump failed for:$failed; /srv was backed up with the previous dump" >&2
+  exit 1
 fi
 
 # Monitoring hook (LEX-55): the backup has succeeded here; report it from this
