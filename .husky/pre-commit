@@ -12,3 +12,8 @@ STAGED_MD=$(git diff --cached --name-only --diff-filter=ACM -- '*.md' | while IF
 if [ -n "$STAGED_MD" ]; then
   echo "$STAGED_MD" | xargs pnpm exec prettier --check
 fi
+
+
+# Secrets are committed only as SOPS ciphertext (design/decisions/0006): refuse
+# a staged *.sops.* file that carries no SOPS metadata.
+sh scripts/check-sops-staged.sh
