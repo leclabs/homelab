@@ -17,3 +17,13 @@ The toolchain is pinned by `package.json` (`devEngines`) and installed by
 
 - `pnpm check` runs build, lint, typecheck and test; CI runs the same.
 - `mise tasks` lists the deploy tasks, each described there.
+
+## Releasing
+
+A pull request that changes `@leclabs/fleet` carries a changeset
+(`pnpm changeset`). On `main`, the `release` workflow runs the check, then
+opens or updates one "chore(release): version packages" pull request that
+applies the pending changesets; merging it publishes the new version to npm
+with provenance, by trusted publishing and no stored token, tags it and
+creates the GitHub Release. A host follows npm `latest` or pins a version
+(`FLEET_VERSION`).
