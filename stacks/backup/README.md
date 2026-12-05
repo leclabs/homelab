@@ -9,10 +9,10 @@ holds ciphertext only.
 | `restic` | one-shot: restic 0.20 with `/srv` mounted read-only                | default  |
 | `init`   | one-shot, profile `init`: creates `/srv/backup/dumps` for the user | none     |
 
-| File               | Holds                                                                                                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `compose.yaml`     | the services, images pinned by digest, on a read-only root filesystem with every capability dropped but `DAC_READ_SEARCH`                                          |
-| `secrets.sops.env` | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (an R2 token scoped to the bucket, Object Read & Write) and `RESTIC_PASSWORD`, encrypted (`design/decisions/0006`) |
+| File               | Holds                                                                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yaml`     | the services, images pinned by digest, on a read-only root filesystem with every capability dropped but `DAC_READ_SEARCH`                                                                                           |
+| `secrets.sops.env` | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (an R2 token scoped to the bucket, Object Read & Write), `RESTIC_PASSWORD` and `UPTIME_PING_KEY` (the heartbeat's signing key), encrypted (`design/decisions/0006`) |
 
 The repository is `homelab-backup/ember` in the R2 bucket `homelab-backup`
 (`RESTIC_REPOSITORY` in `compose.yaml`; the S3 endpoint is the account's).
@@ -36,8 +36,12 @@ one group for `forget`.
 The first run initialises the repository. A failing restic step fails the task
 at once. A failing dump keeps the previous dump and does not stop the run:
 `/srv` is backed up with the last good dump, then the task exits non-zero
-naming the failed dump. The script ends at one marked hook point for the
-monitoring ping (LEX-55).
+naming the failed dump.
+
+A run that gets through all of that ends with a signed heartbeat,
+`sh scripts/ping.sh backup`, to the Worker `uptime` (`workers/uptime`), which
+emails lex when none has arrived within 26 h. A failed ping only warns; the
+backup stands.
 
 ## Schedule
 

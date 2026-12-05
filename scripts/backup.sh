@@ -59,5 +59,7 @@ if [ -n "$failed" ]; then
   exit 1
 fi
 
-# Monitoring hook (LEX-55): the backup has succeeded here; report it from this
-# point.
+# Heartbeat to the Worker `uptime` (design/decisions/0012): the backup has
+# succeeded here. A failed ping only warns; the Worker alerts when no heartbeat
+# arrives within 26 h.
+sh scripts/ping.sh backup || echo "warning: the heartbeat ping failed" >&2
