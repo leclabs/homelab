@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import type { Context } from './context';
 import type { ExecResult } from './exec';
+import { dependencies, HOMEBREW_PREFIX, packageDir } from './homebrew';
 import { loadHost } from './host';
 import { locateMise, miseEnv } from './mise';
 
@@ -35,6 +36,8 @@ export interface VerifyOptions {
   nvidiaProc?: string;
   /** The OS's own startup files for a new account; /etc/skel by default. */
   skeleton?: string;
+  /** Homebrew's prefix, /opt/homebrew by default: where verify finds each package. */
+  homebrew?: string;
 }
 
 /**
@@ -249,6 +252,7 @@ async function expectedCommands(
   ctx: Context,
   mise: string,
   status: BootstrapStatus,
+  homebrew: string,
 ): Promise<Map<string, Set<string>>> {
   const { home } = ctx.platform.account;
   const expect = new Map<string, Set<string>>();
@@ -260,7 +264,7 @@ async function expectedCommands(
 
   const packages = status.packages ?? {};
   for (const { package: name } of packages.brew?.packages ?? []) {
-    const opt = join('/opt/homebrew/opt', name);
+    const opt = packageDir(homebrew, name);
     for (const command of executables(join(opt, 'bin'))) add(command, opt);
   }
   for (const { package: name } of packages.apt?.packages ?? []) {
@@ -389,10 +393,16 @@ async function probe(
   return { found, stderr, started: result.code !== 127 };
 }
 
+/**
+ * Each command resolves to what declares it; a copy behind it is a warning,
+ * unless it lies in the OS's directories, mise's shims, or `baselineOwn`, the
+ * directories of what a declared package depends on.
+ */
 async function checkResolution(
   ctx: Context,
   mise: string,
   expect: Map<string, Set<string>>,
+  baselineOwn: string[],
   report: Report,
 ): Promise<void> {
   const { home } = ctx.platform.account;
@@ -465,6 +475,7 @@ async function checkResolution(
         if (
           within(other, shims) ||
           [...prefixes].some((prefix) => within(target, prefix)) ||
+          baselineOwn.some((dir) => within(target, dir)) ||
           OS_DIRS.some((dir) => within(other, dir))
         )
           continue;
@@ -601,9 +612,16 @@ export async function check(
   const report: Report = { commands: 0, failures: [], warnings: [] };
   const mise = locateMise(ctx.env, home);
   const status = await checkBootstrap(ctx, mise, report);
-  const expect = await expectedCommands(ctx, mise, status);
+  const homebrew = options.homebrew ?? HOMEBREW_PREFIX;
+  const expect = await expectedCommands(ctx, mise, status, homebrew);
   report.commands = expect.size;
-  await checkResolution(ctx, mise, expect, report);
+  const declared = (status.packages?.brew?.packages ?? []).map(
+    ({ package: name }) => name,
+  );
+  const baselineOwn = [...dependencies(homebrew, declared)].map((name) =>
+    real(packageDir(homebrew, name)),
+  );
+  await checkResolution(ctx, mise, expect, baselineOwn, report);
   checkStartupFiles(ctx, report, options.skeleton ?? '/etc/skel');
   if (
     ctx.platform.os === 'linux' &&
