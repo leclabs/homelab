@@ -70,6 +70,14 @@ describe('dependencies', () => {
     expect(dependencies(prefix, ['krunkit'])).toEqual(new Set(['libkrun-efi']));
   });
 
+  it("finds a tap-qualified given package's receipt by its formula name", () => {
+    installWith('podman-compose', 'python@3.15');
+    installWith('python@3.15', 'openssl@4');
+    expect(dependencies(prefix, ['homebrew/core/podman-compose'])).toEqual(
+      new Set(['python@3.15', 'openssl@4']),
+    );
+  });
+
   it('stops at a cycle', () => {
     installWith('a', 'b');
     installWith('b', 'a');

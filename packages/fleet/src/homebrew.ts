@@ -26,9 +26,18 @@ const Receipt = z.object({
 });
 
 /**
- * The packages a package's receipt lists in `runtime_dependencies`, each by the
- * last path segment of its `full_name` (a tap's formula is `<user>/<tap>/<name>`).
- * A package with no readable or well-formed receipt lists none.
+ * The name of a formula's directory under `<prefix>/opt`: the last path segment
+ * of its name as requested or recorded (a tap's formula is `<user>/<tap>/<name>`,
+ * as in `homebrew/core/podman-compose`); undefined where none is left.
+ */
+function formulaName(name: string | null | undefined): string | undefined {
+  const last = name?.slice(name.lastIndexOf('/') + 1);
+  return last && last !== '.' && last !== '..' ? last : undefined;
+}
+
+/**
+ * The packages a package's receipt lists in `runtime_dependencies`, each by its
+ * formula name. A package with no readable or well-formed receipt lists none.
  */
 function receiptDependencies(prefix: string, name: string): string[] {
   let raw: unknown;
@@ -41,17 +50,15 @@ function receiptDependencies(prefix: string, name: string): string[] {
   const receipt = Receipt.safeParse(raw);
   if (!receipt.success) return [];
   return (receipt.data.runtime_dependencies ?? [])
-    .map(({ full_name }) => full_name?.slice(full_name.lastIndexOf('/') + 1))
-    .filter(
-      (dependency): dependency is string =>
-        !!dependency && dependency !== '.' && dependency !== '..',
-    );
+    .map(({ full_name }) => formulaName(full_name))
+    .filter((dependency): dependency is string => dependency !== undefined);
 }
 
 /**
  * Every package the given packages depend on, directly or through other
  * packages: the receipts are followed until no new package appears. A given
- * package is in the result only where another one depends on it.
+ * package, tap-qualified or not, is found by its formula name, and is in the
+ * result only where another one depends on it.
  */
 export function dependencies(
   prefix: string,
@@ -59,7 +66,9 @@ export function dependencies(
 ): Set<string> {
   const found = new Set<string>();
   const read = new Set<string>();
-  const pending = [...packages];
+  const pending = [...packages]
+    .map(formulaName)
+    .filter((name): name is string => name !== undefined);
   for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
     if (read.has(name)) continue;
     read.add(name);
