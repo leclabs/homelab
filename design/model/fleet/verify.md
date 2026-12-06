@@ -1,6 +1,6 @@
 # verify
 
-Checks the host it runs on against the baseline, writing nothing: fails where the host differs from it, and warns, still passing, of another copy of a declared command on PATH or of shell setup outside mise's managed blocks. What a declared package depends on, directly or through other packages, is the baseline's own and draws neither
+Checks the host it runs on against the baseline, writing nothing: fails where the host differs from it, and warns, still passing, of another copy of a declared command behind it on PATH or of shell setup outside mise's managed blocks. A copy from what a declared package depends on, directly or through other packages, is the baseline's own and draws no warning
 
 ## Examples
 
