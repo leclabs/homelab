@@ -8,7 +8,7 @@ name: renovate
 
 services:
   renovate:
-    image: renovate/renovate:45.15.4@sha256:010b04cbcf641a19060c0266a57cd5d4dd9517a20a9c6b48e423f8e00ece6295
+    image: renovate/renovate:45.16.1@sha256:78168e37a90aeb8f20fae8ac236b65fedcbbed22f939219989d05254f9098b4f
     restart: "no"
     # Writable root filesystem, discarded with the container: Renovate installs
     # the tools a lockfile update needs (node, pnpm) under /opt/containerbase,
