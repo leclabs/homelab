@@ -143,6 +143,48 @@ const failures = (w: World) =>
 const warnings = (w: World) =>
   w.ctx.logs.filter((line) => line.startsWith('  ! ')).join('\n');
 
+function brewWorld(runtimeDependencies: string[]) {
+  const w = world();
+  w.ctx.platform = platformAt(w.home, { os: 'macos', arch: 'arm64' });
+  w.status.json = {
+    packages: {
+      brew: { packages: [{ package: 'launcher', state: 'installed' }] },
+    },
+  };
+  const homebrew = join(w.home, 'homebrew');
+  const opt = join(homebrew, 'opt');
+  const bin = join(homebrew, 'bin');
+  mkdirSync(opt, { recursive: true });
+  mkdirSync(bin);
+
+  function install(name: string, dependencies: string[], command?: string) {
+    const keg = join('Cellar', name, '1.0');
+    const dir = join(homebrew, keg);
+    mkdirSync(join(dir, 'bin'), { recursive: true });
+    writeFileSync(
+      join(dir, 'INSTALL_RECEIPT.json'),
+      JSON.stringify({
+        runtime_dependencies: dependencies.map((full_name) => ({ full_name })),
+      }),
+    );
+    symlinkSync(join('..', keg), join(opt, name));
+    if (command) {
+      touchExecutable(join(dir, 'bin', command));
+      symlinkSync(join('..', 'opt', name, 'bin', command), join(bin, command));
+    }
+  }
+
+  install('launcher', ['runtime'], 'launcher');
+  install('runtime', runtimeDependencies);
+  install('legacy-node', [], 'node');
+  for (const shell of Object.values(w.shells)) {
+    shell.commands.launcher = { paths: [join(bin, 'launcher')] };
+  }
+  const nodeCopy = join(bin, 'node');
+  w.shells.login.commands.node = { paths: [join(w.nodeBin, 'node'), nodeCopy] };
+  return { w, homebrew, nodeCopy };
+}
+
 describe('fleet verify', () => {
   it('passes on a host that matches the baseline', async () => {
     const w = world();
@@ -461,6 +503,23 @@ describe('fleet verify', () => {
     );
     expect(warnings(w)).toContain(other);
     expect(warnings(w)).not.toContain('/usr/bin/node');
+  });
+
+  it("fleet/verify: a declared package's dependency draws no warning", async () => {
+    const { w, homebrew } = brewWorld(['legacy-node']);
+    expect(await verify(w.ctx, { homebrew })).toBe(0);
+    expect(w.ctx.logs).toEqual(['12 commands checked, 0 failures, 0 warnings']);
+  });
+
+  it('fleet/verify: a copy the baseline did not bring draws a warning', async () => {
+    const { w, homebrew, nodeCopy } = brewWorld([]);
+    expect(await verify(w.ctx, { homebrew })).toBe(0);
+    expect(w.ctx.logs).toEqual([
+      expect.stringContaining(
+        `  ! [login] another node behind the declared one: ${nodeCopy} -> `,
+      ),
+      '12 commands checked, 0 failures, 1 warnings',
+    ]);
   });
 
   it('warns of a second mise activate outside mise managed blocks only', async () => {
