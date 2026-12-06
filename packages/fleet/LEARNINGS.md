@@ -16,7 +16,10 @@ copy its own installer put under `~/.atuin`; once the kit's copy migrated the
 history database and was removed, Up ran the stale copy against the newer
 database and failed with `migration ... missing in the resolved migrations`.
 `fleet verify` enforces the rule: every command must resolve to its declared
-channel, and other copies are reported as warnings.
+channel, and other copies are reported as warnings. A copy that a declared
+package's dependency provides is left out: the dependency moves with the
+package that brought it, one channel, as `python@3.15` moves with
+`podman-compose`.
 
 ### mise's npm backend guards a small or new package twice
 
