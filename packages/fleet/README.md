@@ -155,7 +155,11 @@ status --missing` exits on, is in an applied state: a package, tool,
 It warns, and still passes, for:
 
 - a second copy of a declared tool on `PATH` (copies in the OS's directories and
-  mise's shims are not reported);
+  mise's shims are not reported, nor are those of a package a declared package
+  depends on, directly or through other packages: the baseline brought it, as
+  `podman-compose` brings `python@3.15`. verify learns a Homebrew package's
+  dependencies from the `INSTALL_RECEIPT.json` in `/opt/homebrew/opt/<package>`;
+  a package without a readable one counts as having none);
 - a second `mise activate` outside mise's managed blocks;
 - any other line in `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.zlogin`,
   `~/.bashrc`, `~/.bash_profile` or `~/.profile`, outside mise's managed
@@ -284,7 +288,7 @@ ends its run with a follow-up note.
 ## Development
 
 ```sh
-pnpm check                                    # build, lint, typecheck, tests: the one check
+pnpm check                                    # build, lint, typecheck, tests, cratylus model check: the one check
 packages/fleet/test/container.sh              # the user layer in an ubuntu:26.04 container
 packages/fleet/test/container.sh --systemd    # ... with systemd, so the timer installs too; then both layers and fleet verify
 packages/fleet/test/container.sh --machine    # the machine layer with docker, as a sudo user, then fleet verify

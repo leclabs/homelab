@@ -224,6 +224,9 @@ importers:
       '@commitlint/config-conventional':
         specifier: ^21.0.0
         version: 21.3.0
+      cratylus:
+        specifier: ^0.30.0
+        version: 0.30.0
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -559,6 +562,22 @@ packages:
 
   '@conventional-changelog/template@1.4.1':
     resolution: {integrity: sha512-mHyyEL0eIEqJ6+aF24+AdZRo4bu4W5GdUiCiCx5X7kfDY51ye8GQJ264uOINObrRSKxtSRCOWPpl9hbOy4UzxQ==}
+    engines: {node: '>=22'}
+
+  '@cratylus/canon@0.30.0':
+    resolution: {integrity: sha512-R8uTMzVeXjRyNCQG4oT5EoTPfmIYNxcNbDGDteeU6yip8BMKDnUncbWVGKjZZwzA6fhfAnlQhdHPG3Wd2qMdrg==}
+    engines: {node: '>=22'}
+
+  '@cratylus/forge@0.29.0':
+    resolution: {integrity: sha512-R4K8Z9WagJmRo4YE5pFQclIQ6QKd7nGFfE+7TsnHWV69GZPq2vo8s7VSqp4AX3od3SyRrYtHOain0sekNHyXWg==}
+    engines: {node: '>=22'}
+
+  '@cratylus/runtime@0.22.2':
+    resolution: {integrity: sha512-On8bmwUUiXiGJzy4ghEUuBYj9Zwk0zJjtcveQNwXBS8q7uB43MtdR4LkMn7zSOqXp7H4CusCYUHHVIV3OVnISQ==}
+    engines: {node: '>=22'}
+
+  '@cratylus/schema@0.18.0':
+    resolution: {integrity: sha512-6f7RzoB+numhS2RXhyB2puge6ze3DfobI1weVpA9fTolRIz/myPI9h7hcKulHO4OTBoB/gYZt+EBTUtLQsovaQ==}
     engines: {node: '>=22'}
 
   '@cspotcode/source-map-support@0.8.1':
@@ -1447,6 +1466,10 @@ packages:
     resolution: {integrity: sha512-dLitG79d+GV1Nb/VYcCDFivJeK1hiukt9QjRNVOsUtTy1rR1YJsmpGGTZ3qJos+uw7WmWF4wUwBd9jxjocFC2w==}
     engines: {node: ^12.17.0 || ^14.13 || >=16.0.0}
 
+  chalk@5.6.2:
+    resolution: {integrity: sha512-7NzBL0rN6fMUW+f7A6Io4h40qQlG+xGmtMxfbnH/K7TAtt8JQWVQK+6g0UXKMeVJoyV5EkkNsErQ8pVD3bLHbA==}
+    engines: {node: ^12.17.0 || ^14.13 || >=16.0.0}
+
   chokidar@5.0.0:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
     engines: {node: '>= 20.19.0'}
@@ -1461,6 +1484,10 @@ packages:
   combined-stream@1.0.8:
     resolution: {integrity: sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==}
     engines: {node: '>= 0.8'}
+
+  commander@14.0.3:
+    resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
+    engines: {node: '>=20'}
 
   commander@15.1.0:
     resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
@@ -1502,6 +1529,11 @@ packages:
     peerDependenciesMeta:
       typescript:
         optional: true
+
+  cratylus@0.30.0:
+    resolution: {integrity: sha512-VcUN7C5M7xGiGnIOODbpif4g7w8jgUcHh38/wdowFtNI2pjjKq35ez2k8V75H3gE4iPn+kVSwtbIUofOA0WJhQ==}
+    engines: {node: '>=22'}
+    hasBin: true
 
   delayed-stream@1.0.0:
     resolution: {integrity: sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==}
@@ -2248,6 +2280,9 @@ packages:
   youch@4.1.0-beta.10:
     resolution: {integrity: sha512-rLfVLB4FgQneDr0dv1oddCVZmKjcJ6yX6mS4pU82Mq/Dt9a3cLZQ62pDBL4AUO+uVrCvtWz3ZFUL2HFAFJ/BXQ==}
 
+  zod@3.25.76:
+    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
+
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
@@ -2570,6 +2605,26 @@ snapshots:
       conventional-commits-parser: 7.1.4
 
   '@conventional-changelog/template@1.4.1': {}
+
+  '@cratylus/canon@0.30.0':
+    dependencies:
+      '@cratylus/schema': 0.18.0
+
+  '@cratylus/forge@0.29.0':
+    dependencies:
+      '@clack/prompts': 1.9.0
+      '@cratylus/runtime': 0.22.2
+      '@cratylus/schema': 0.18.0
+      chalk: 5.6.2
+      commander: 14.0.3
+      js-yaml: 4.3.2
+      zod: 3.25.76
+
+  '@cratylus/runtime@0.22.2':
+    dependencies:
+      commander: 14.0.3
+
+  '@cratylus/schema@0.18.0': {}
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
@@ -3120,6 +3175,8 @@ snapshots:
 
   chalk@5.3.0: {}
 
+  chalk@5.6.2: {}
+
   chokidar@5.0.0:
     dependencies:
       readdirp: 5.1.1
@@ -3145,6 +3202,8 @@ snapshots:
   combined-stream@1.0.8:
     dependencies:
       delayed-stream: 1.0.0
+
+  commander@14.0.3: {}
 
   commander@15.1.0: {}
 
@@ -3177,6 +3236,13 @@ snapshots:
       parse-json: 5.2.0
     optionalDependencies:
       typescript: 7.0.2
+
+  cratylus@0.30.0:
+    dependencies:
+      '@cratylus/canon': 0.30.0
+      '@cratylus/forge': 0.29.0
+      '@cratylus/runtime': 0.22.2
+      commander: 14.0.3
 
   delayed-stream@1.0.0: {}
 
@@ -3895,5 +3961,7 @@ snapshots:
       '@speed-highlight/core': 1.2.24
       cookie: 1.1.1
       youch-core: 0.3.3
+
+  zod@3.25.76: {}
 
   zod@4.6.7: {}

@@ -24,7 +24,7 @@ flowchart LR
 | `backup`      | restic, run nightly by a user timer                                                 | 0007     |
 | `renovate`    | Renovate, run nightly by a user timer                                               | 0005     |
 | `uptime`      | a Worker that probes from outside                                                   | 0012     |
-| fleet tool    | applies the baseline to each host                                                   | 0011     |
+| fleet tool    | applies the baseline to the host it runs on, and checks that host against it        | 0011     |
 
 ## Networks
 
@@ -37,6 +37,7 @@ flowchart LR
 | Path                              | Holds                                        |
 | --------------------------------- | -------------------------------------------- |
 | `packages/fleet/`                 | the fleet tool                               |
+| `design/model/<context>/`         | the domain model, one record per concept     |
 | `stacks/<stack>/compose.yaml`     | one Compose project, images pinned by digest |
 | `stacks/<stack>/secrets.sops.env` | its secrets (0006)                           |
 | `stacks/edge/config.yml`          | the tunnel's ingress rules                   |
@@ -46,6 +47,17 @@ flowchart LR
 
 Naming: a stack is named for its role (`edge`, `auth`, `backup`), never for a
 host or a product version.
+
+An acceptance test is titled `<context>/<concept>: <example name>` after the
+example it realizes and lives among its package's tests; `cratylus model check`,
+the last step of `pnpm check`, binds each example to its test by that title.
+
+## The fleet tool's verify
+
+`fleet verify` (`packages/fleet/src/verify.ts`) reads the host and writes
+nothing. What the baseline declares comes from `mise bootstrap status --json`;
+what a declared Homebrew package depends on comes from the install receipts
+under Homebrew's prefix (`packages/fleet/src/homebrew.ts`, decision 0013).
 
 ## Adding a public name
 
